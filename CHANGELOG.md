@@ -7,6 +7,12 @@ Histórico de alto nível do que muda no PANDORA, por versão. Ver
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-03
+
+### Corrigido (2026-12-03, ícone do projeto)
+
+- **`assets/icone_pandora.png` volta a ser a arte original completa** (emblema circular com as três cartas). O recorte da carta central (PR #4) foi pensado para a barra de tarefas, mas o arquivo só aparece no README, onde a arte inteira é a certa. Pedido do usuário: **"essa é a original"**.
+
 ## [0.3.1] - 2026-11-12
 
 ### Removido (2026-11-12, tabelas antigas no banco do ERIS)
