@@ -2432,7 +2432,7 @@ Pedido do usuário: "faz sentido mudar o custo dos slots de serie e waifu favori
 
 ## Bônus da Coleção: loot linear pelo CP total (2026-09-08)
 
-Pedido do usuário: "Esse bonus da colecao vai aumentar o loot das torres, dos World Boss e Clains". O antigo `cp_bonus_colecao_fixo` foi removido do cálculo de Party — ele repetia a função do Militar. O snapshot da Cidade agora guarda `bonus_colecao_loot_percentual`, calculado por `cidade.bonus_loot_colecao(cp_total)`: `CP total / 100.000.000` como fração (equivale a `CP total / 1M` em percentual), sem teto. Assim, 308M CP = 3,08 = +308%, e recompensa final = `base × 4,08`.
+Pedido do usuário: "Esse bonus da colecao vai aumentar o loot das torres, dos World Boss e Clains". O antigo `cp_bonus_colecao_fixo` foi removido do cálculo de Party, pois repetia a função do Militar. O snapshot da Cidade agora guarda `bonus_colecao_loot_percentual`, calculado por `cidade.bonus_loot_colecao(cp_total)`: `CP total / 100.000.000` como fração (equivale a `CP total / 1M` em percentual), sem teto. Assim, 308M CP = 3,08 = +308%, e recompensa final = `base × 4,08`.
 
 O snapshot é atualizado ao abrir a Cidade e nas ações que já chamam `cidade.atualizar_snapshot_bonus`; não se recalcula a coleção em cada claim, para preservar o tempo de resposta do caminho mais frequente. O multiplicador se aplica aos recursos da Torre (WiShards/XP), World Boss (WiShards/XP/Soulstone) e claim normal (WiShards/XP), nunca a personagens, itens raros ou às taxas/hora da Cidade.
 

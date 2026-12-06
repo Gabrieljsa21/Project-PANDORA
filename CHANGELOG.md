@@ -63,7 +63,7 @@ Fecha numa versão tudo o que estava acumulado sob `[Unreleased]` desde a 0.1.0.
 
 ### Corrigido
 
-- **XP da Torre elevado para 5% da produção horária da Cidade** (2026-09-12): o valor-base subiu de `10 × andar` para `30 × andar`, mantendo bônus de loot e checkpoints de 50 andares. No andar 528 com +159,4% de loot, uma vitória passa de 13,7K para 41,1K XP — cerca de três minutos de Cultura, em vez de um.
+- **XP da Torre elevado para 5% da produção horária da Cidade** (2026-09-12): o valor-base subiu de `10 × andar` para `30 × andar`, mantendo bônus de loot e checkpoints de 50 andares. No andar 528 com +159,4% de loot, uma vitória passa de 13,7K para 41,1K XP, o equivalente a cerca de três minutos de Cultura em vez de um.
 
 - **Torre recalibrada para 100K no andar 300 e 150K no 400** (2026-09-08): a antiga exponencial de +6% por andar exigia 12,5T de CP no andar 400, apesar da Party mais forte real estar em 201,5K. A nova curva de potência `1.000 × (1 + (andar - 1) / 13,31847455)^1,45970145` preserva o início em 1K e continua sem teto. Regressão cobre os andares 1, 200, 300 e 400.
 - **Fortalecimento não pula mais patamares pela Base natural** (2026-09-08): a progressão pertence integralmente ao slot. Mesmo uma personagem com Base 951 ou 1.000 começa em 300→350 e precisa comprar todos os 14 degraus até 1.000; os degraus abaixo da Base natural não alteram seu CP, mas não são gratuitos. Só depois do slot completo a Ascensão fica disponível.
