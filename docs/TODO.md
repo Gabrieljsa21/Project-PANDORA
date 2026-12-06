@@ -15,17 +15,6 @@ a Torre nunca reduz andar). Opções: (1) manter, e a conta só volta a
 avançar quando o Power alcançar; (2) script que recalcula o andar de
 todas as contas pelo Power real. A (1) é o comportamento de hoje.
 
-### Nível de Progressão inflado em duas contas (2026-12-06)
-
-**Prioridade:** Média | **Complexidade:** Baixa (manter) / Média (migrar)
-
-Antes do piso de 150 XP (0.3.5), conta com pouca Cultura subia quase um
-nível por XP. Duas das três contas estão nos níveis 6.976 e 3.947 (a
-principal está no 223), e o nível alimenta rolls, claims e chance de
-raridade. Mesma escolha da Torre: (1) manter, já que agora sobem no ritmo
-certo; (2) recalcular o nível pelo XP total do ledger
-(`colecao_xp_progressao_ledger`) com a regra atual.
-
 ### Duas personagens fora do catálogo (2026-09-06)
 
 **Prioridade:** Baixa | **Complexidade:** Baixa

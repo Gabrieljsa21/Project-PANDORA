@@ -7,6 +7,12 @@ Histórico de alto nível do que muda no PANDORA, por versão. Ver
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-06
+
+### Corrigido (2026-12-06, nível de Progressão inflado)
+
+- **As duas contas infladas pelo piso antigo de 1 XP por nível voltaram ao nível real:** 6.976 para 22 e 3.947 para 23. Pedido do usuário: **"Recalcular"**. Nível novo = 1 + XP total do ledger (desde 2026-09-07) dividido pelo XP por nível da regra atual. A conta principal (nível 223) ficou de fora, como pedido: pela mesma conta ela cairia para o nível 3, porque a Cultura de hoje é muito maior que a da época em que o XP foi ganho. Script `scripts/recalcular_nivel_progressao_2026-12-06.py` (ensaio por padrão, `--aplicar` grava), com backup em `data/backups/pandora_backup_pre_recalcular_nivel_2026-12-06.db`. O item correspondente saiu do `docs/TODO.md`.
+
 ## [0.3.5] - 2026-12-06
 
 ### Corrigido (2026-12-06, XP de Progressão)
