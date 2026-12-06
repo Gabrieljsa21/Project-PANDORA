@@ -214,11 +214,12 @@ def registrar_vitorias_torre_em_lote(guild_id, user_id, vitorias, andar_final, p
         ).fetchone()
         nivel, xp = (progresso["nivel"], progresso["xp"]) if progresso else (1, 0)
         linhas_xp = []
+        # Calculado uma vez: varre a coleção inteira e não depende do nível.
+        necessario = xp_necessario_nivel(nivel, guild_id, user_id)
         for vitoria in vitorias:
             xp += vitoria["xp"]
-            while xp >= xp_necessario_nivel(nivel, guild_id, user_id):
-                xp -= xp_necessario_nivel(nivel, guild_id, user_id)
-                nivel += 1
+            niveis, xp = divmod(xp, necessario)
+            nivel += niveis
             andar = vitoria["andar"]
             linhas_xp.append((
                 guild_id, user_id, vitoria["xp"], "torre_andar", f"Andar {andar}", str(andar), nivel, agora,

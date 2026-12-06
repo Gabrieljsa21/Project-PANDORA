@@ -201,11 +201,6 @@ def testar_dois_claims_simultaneos_com_um_claim_pegam_uma_so(banco, monkeypatch)
     assert len(banco.colecao_do_usuario(GUILD, JOGADOR)) == 1
 
 
-@pytest.mark.xfail(
-    reason="db.xp_necessario_nivel usa 6h da Cultura da Cidade com piso 1: conta sem Cidade "
-    "precisa de 1 XP por nível, e um claim 3 estrelas (45 XP) leva do nível 1 ao 46.",
-    strict=True,
-)
 def testar_claim_em_conta_nova_nao_dispara_dezenas_de_niveis(banco, monkeypatch, xp_curva_fixa):
     from pandora import cidade
 
@@ -216,6 +211,15 @@ def testar_claim_em_conta_nova_nao_dispara_dezenas_de_niveis(banco, monkeypatch,
     personagem = banco.personagem_por_id(_criar_personagem(banco, 3))
     gacha._processar_claim_economia(GUILD, personagem, _usuario(JOGADOR))
     assert banco.progressao_conta(GUILD, JOGADOR)["nivel"] <= 2
+
+
+def testar_xp_por_nivel_usa_seis_horas_de_cultura_acima_do_piso(banco, monkeypatch):
+    from pandora import cidade
+
+    monkeypatch.setattr(cidade, "taxa_xp_progressao_por_hora", lambda guild_id, user_id: 0.0)
+    assert banco.xp_necessario_nivel(500, GUILD, JOGADOR) == banco.colecao.XP_BASE_NIVEL_PROGRESSAO
+    monkeypatch.setattr(cidade, "taxa_xp_progressao_por_hora", lambda guild_id, user_id: 351.0)
+    assert banco.xp_necessario_nivel(500, GUILD, JOGADOR) == 2106
 
 
 def testar_reencontro_sobe_afinidade_e_paga_o_dono(banco):

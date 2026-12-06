@@ -21,9 +21,9 @@ def banco(tmp_path, monkeypatch):
 
 @pytest.fixture
 def xp_curva_fixa(monkeypatch):
-    """XP por nível pela curva fixa (sem consultar a Cidade). Sem isso, cada
-    crédito de XP numa conta nova sobe dezenas de níveis, cada um abrindo
-    ~13 conexões SQLite, e um único claim leva vários segundos."""
+    """XP por nível pela curva fixa, sem consultar a Cidade (cada consulta
+    abre cerca de 13 conexões SQLite). Deixa os testes rápidos e o nível
+    previsível."""
     original = db.colecao.xp_necessario_nivel
 
     def curva_fixa(nivel, guild_id=None, user_id=None):

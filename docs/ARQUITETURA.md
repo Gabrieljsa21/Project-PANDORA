@@ -2555,10 +2555,18 @@ rolls são automáticos.
 
 **Testes.** Gacha, Torre e World Boss ganharam testes de comportamento pela
 API pública (`testar_gacha.py`, `testar_torre.py`, `testar_worldboss.py`).
-A fixture `xp_curva_fixa` troca `xp_necessario_nivel` pela curva fixa: com
-a curva real e sem Cidade, um claim sobe dezenas de níveis e cada nível
-abre cerca de 13 conexões, o que deixava o teste lento (bug registrado no
-CHANGELOG, pendente de decisão).
+A fixture `xp_curva_fixa` troca `xp_necessario_nivel` pela curva fixa, sem
+consultar a Cidade (cerca de 13 conexões por consulta).
+
+## Piso de XP por nível (2026-12-06, 0.3.5)
+
+`xp_necessario_nivel(nivel, guild, user)` = `max(XP_BASE_NIVEL_PROGRESSAO,
+6 × Cultura por hora)`. O piso era 1, e conta sem Cidade subia um nível por
+XP. A curva antiga (`150 × 1,06^(nível-1)`) foi descartada como piso por ser
+exponencial: nos níveis já alcançados (até 6.976) ela trava a conta para
+sempre. Como o valor não depende do nível, os laços de subir nível
+(`creditar_xp_progressao`, XP da Torre em `db/combate.py`) calculam uma vez e
+usam `divmod`, em vez de duas consultas à Cidade por nível.
 
 ## Pendências
 

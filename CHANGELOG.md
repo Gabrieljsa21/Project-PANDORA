@@ -7,6 +7,14 @@ Histórico de alto nível do que muda no PANDORA, por versão. Ver
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-06
+
+### Corrigido (2026-12-06, XP de Progressão)
+
+- **Conta sem Cidade não sobe mais dezenas de níveis num claim.** `xp_necessario_nivel` (6 horas de Cultura) ganhou piso de `XP_BASE_NIVEL_PROGRESSAO` (150 XP) no lugar de 1. Pedido do usuário: **"Escolhe a melhor"**. A curva antiga como piso foi descartada: ela é exponencial, e com ela as contas nos níveis 6.976 e 3.947 nunca mais subiriam, e a principal (nível 223) passaria de 47 para 62 milhões de XP por nível. Com o piso fixo, as três contas atuais seguem iguais (todas acima de 150 XP por nível) e uma conta nova precisa de 150 XP por nível.
+- **Subir de nível calcula o custo uma vez.** `creditar_xp_progressao` e o XP da Torre (`db/combate.py`) recalculavam `xp_necessario_nivel` duas vezes por nível, e cada cálculo varre a coleção inteira; como o valor não depende do nível, virou um `divmod`.
+- Teste do claim em conta nova saiu de `xfail`, e um teste novo fixa o piso e as 6 horas de Cultura. No TODO, a decisão da curva virou a decisão sobre as duas contas com nível inflado.
+
 ## [0.3.4] - 2026-12-06
 
 Leva pedida depois de uma nova análise do projeto: **"Alguma outra sugestao de melhoria? Pode ser p qq parte da pandora, ate otimização"**, seguido de **"So n faz o 3, resto pode fazer"** (o 3 era apagar os backups antigos de `data/`).
