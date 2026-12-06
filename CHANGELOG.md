@@ -7,6 +7,27 @@ Histórico de alto nível do que muda no PANDORA, por versão. Ver
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-06
+
+Leva pedida depois de uma nova análise do projeto: **"Alguma outra sugestao de melhoria? Pode ser p qq parte da pandora, ate otimização"**, seguido de **"So n faz o 3, resto pode fazer"** (o 3 era apagar os backups antigos de `data/`).
+
+### Corrigido (2026-12-06, cards vencidos e claim duplo)
+
+- **Cards de roll vencidos agora saem da tabela.** A limpeza de `colecao_cards_pendentes` só rodava quando alguém reagia a um card ou listava os pendentes; com os rolls automáticos e ninguém reagindo, a tabela chegou a 29.876 cards vencidos de 30.108. `registrar_card_pendente`/`registrar_cards_pendentes` também limpam agora, então a sobra some no primeiro roll depois de atualizar.
+- **Dois cliques de claim ao mesmo tempo, com um claim só, levavam duas personagens.** O claim era checado, a personagem reivindicada e só depois o claim consumido. Agora `_processar_claim_economia` consome primeiro e devolve o claim (`db.devolver_claim`) se a personagem já tiver dono; `_consumir_recurso` abre a transação com `BEGIN IMMEDIATE`, para que dois cliques não leiam o mesmo saldo de rolls ou claims.
+
+### Adicionado (2026-12-06, testes)
+
+- **43 testes novos de gacha, Torre e World Boss** (`testes/testar_gacha.py`, `testar_torre.py`, `testar_worldboss.py`): pesos e raridade mínima, limite de rolls, claim e reencontro, cards pendentes, vitória e derrota na Torre (andar nunca cai), restrições de andar, inscrição, bots de reforço e prêmio do World Boss sem pagar duas vezes. A fixture `xp_curva_fixa` (`conftest.py`) troca a curva de XP pela fixa nos testes. Total: 77 passando e 1 `xfail`, o bug da curva de XP abaixo.
+
+### Alterado (2026-12-06, TODO)
+
+- **`docs/TODO.md` de 580 para cerca de 90 linhas:** os cerca de 30 itens "Validar ao vivo" viraram uma lista única por tela; saíram os que já estavam resolvidos (classes duplicadas Assassin/Invoker e Maid/Mediador, que não existem mais no banco, e os dois avisos de reiniciar a GAIA de setembro).
+
+### Conhecido
+
+- **Conta sem Cidade sobe dezenas de níveis de Progressão num claim.** `xp_necessario_nivel` usa 6 horas da produção de Cultura com piso de 1; sem Cultura, cada nível custa 1 XP, e um claim de 3★ leva do nível 1 ao 46. Teste `testar_claim_em_conta_nova_nao_dispara_dezenas_de_niveis` marcado como `xfail` até a decisão de regra.
+
 ## [0.3.3] - 2026-12-06
 
 ### Alterado (2026-12-06, logo e ícone)

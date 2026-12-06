@@ -17,3 +17,18 @@ def banco(tmp_path, monkeypatch):
     monkeypatch.setattr(db.nucleo, "CAMINHO_BANCO", str(tmp_path / "pandora_teste.db"))
     db.inicializar()
     return db
+
+
+@pytest.fixture
+def xp_curva_fixa(monkeypatch):
+    """XP por nível pela curva fixa (sem consultar a Cidade). Sem isso, cada
+    crédito de XP numa conta nova sobe dezenas de níveis, cada um abrindo
+    ~13 conexões SQLite, e um único claim leva vários segundos."""
+    original = db.colecao.xp_necessario_nivel
+
+    def curva_fixa(nivel, guild_id=None, user_id=None):
+        return original(nivel)
+
+    monkeypatch.setattr(db.colecao, "xp_necessario_nivel", curva_fixa)
+    monkeypatch.setattr(db.combate, "xp_necessario_nivel", curva_fixa)
+    return original

@@ -549,7 +549,10 @@ def _processar_claim_economia(guild_id, personagem, user):
     de uma interação do Discord deve rodar em `asyncio.to_thread`."""
     config = db.obter_configuracao_colecao(guild_id)
     limite_claims = _limite_claims_atual(guild_id, user.id, config)
-    if db.claims_disponiveis(guild_id, user.id, limite_claims, config["ciclo_claims_minutos"]) <= 0:
+    # Consome ANTES de reivindicar (0.3.4): checar e só consumir depois
+    # deixava dois cliques simultâneos levarem duas personagens com um
+    # claim. Se a personagem já tiver dono, o claim volta.
+    if not db.consumir_claim(guild_id, user.id, limite_claims, config["ciclo_claims_minutos"]):
         segundos = db.tempo_restante(
             guild_id, user.id, "claims_restantes", "claims_resetam_em",
             limite_claims, config["ciclo_claims_minutos"],
@@ -559,9 +562,9 @@ def _processar_claim_economia(guild_id, personagem, user):
 
     venceu = db.reivindicar(guild_id, personagem["id"], user.id)
     if not venceu:
+        db.devolver_claim(guild_id, user.id, limite_claims)
         return False, "Alguém foi mais rápido - essa personagem já tem dono.", None, None
 
-    db.consumir_claim(guild_id, user.id, limite_claims, config["ciclo_claims_minutos"])
     # 🔥 WiShards do claim inicial + Afinidade nasce em 1 (ERIS_sistema_
     # colecao_wishards.md Seções 4/7) - sempre feito ANTES do ack visual,
     # pra nunca existir um instante em que o claim "ganhou" mas ainda não

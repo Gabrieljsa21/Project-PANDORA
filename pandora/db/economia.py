@@ -293,6 +293,9 @@ def _consumir_recurso(guild_id, user_id, coluna_restante, coluna_reset, limite, 
     der, ver `eris/colecao/gacha.py::rolar_varios`)."""
     agora = datetime.now(timezone.utc)
     with conexao() as conn:
+        # Trava de escrita já na leitura: dois cliques ao mesmo tempo não
+        # enxergam o mesmo saldo (0.3.4).
+        conn.execute("BEGIN IMMEDIATE")
         linha = _estado_jogador(conn, guild_id, user_id)
         restantes, novo_reset = _restantes_validos(linha, coluna_restante, coluna_reset, limite, janela_minutos, agora)
         a_consumir = min(quantidade, restantes)
@@ -335,6 +338,17 @@ def consumir_rolls(guild_id, user_id, quantidade, limite, janela_minutos):
 
 def consumir_claim(guild_id, user_id, limite, janela_minutos):
     return _consumir_recurso(guild_id, user_id, "claims_restantes", "claims_resetam_em", limite, janela_minutos) > 0
+
+
+def devolver_claim(guild_id, user_id, limite):
+    """Devolve o claim consumido por um reivindicar que perdeu a corrida
+    (a personagem já tinha dono). Nunca passa do limite do ciclo."""
+    with conexao() as conn:
+        conn.execute(
+            "UPDATE colecao_estado_jogador SET claims_restantes = MIN(claims_restantes + 1, ?) "
+            "WHERE guild_id = ? AND user_id = ?",
+            (limite, str(guild_id), str(user_id)),
+        )
 
 
 def rolls_disponiveis(guild_id, user_id, limite, janela_minutos):
