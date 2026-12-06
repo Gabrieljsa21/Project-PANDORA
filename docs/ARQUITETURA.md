@@ -865,7 +865,7 @@ Divorciar, é uma função diferente e continua existindo).
   mesmo padrão já usado em Party/Torre/dropdowns. "Minha coleção" também
   passou a ordenar por CP (a única coisa que faltava pra ficar
   consistente com "todo dropdown que listar personagem" - tecnicamente
-  não é um dropdown, mas a mesma regra fazia sentido aqui).
+  aqui a lista fica fora de um dropdown, e a mesma regra fazia sentido).
 - **Favoritar mudou do hub pro card "🔍 Personagem"** - mesmo padrão de
   Divorciar (implementado mais cedo no mesmo dia): botão ao lado de
   Upar Nível/Divorciar, rótulo/estilo alternam Favoritar/Desfavoritar
