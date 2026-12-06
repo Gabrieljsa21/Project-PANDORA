@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icone_pandora.png" alt="Project PANDORA" width="180">
+  <img src="assets/logo_pandora.png" alt="Project PANDORA" width="180">
 </p>
 
 # Project PANDORA
@@ -27,6 +27,8 @@ Cada roll segue a mesma ideia: abrir algo sem saber qual personagem será revela
 A ligação continua depois do roll. A personagem entra na coleção, aumenta o CP, recebe uma classe e pode fortalecer a Party, a Cidade, a Torre, as batalhas e outros sistemas. O ciclo pode ser resumido como **abrir → descobrir → colecionar → desenvolver → usar**. A própria coleção também representa a caixa, pois tudo o que existe dentro dela alimenta o restante do jogo.
 
 ### Identidade visual
+
+São dois arquivos: `assets/logo_pandora.png`, com a arte completa, para tamanhos grandes (README, páginas); e `assets/icone_pandora.png`/`.ico`, com só a carta central, para tamanhos pequenos (avatar, barra de tarefas, favicon).
 
 A logo mostra três cartas com silhuetas de personagens. A carta central recebe destaque com uma personagem coroada, enquanto as silhuetas representam o conteúdo ainda oculto antes da revelação.
 
