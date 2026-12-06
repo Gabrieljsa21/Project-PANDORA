@@ -1289,14 +1289,17 @@ MARCOS_COLECAO = (100, 200, 500, 1000, 2000, 5000, 10000)
 
 
 def xp_necessario_nivel(nivel, guild_id=None, user_id=None):
-    """XP pra sair de nível: seis horas da produção de Cultura atual.
+    """XP pra sair de nível: seis horas da produção de Cultura atual, com
+    piso de `XP_BASE_NIVEL_PROGRESSAO` (0.3.5). O piso antigo era 1: conta
+    sem Cultura subia um nível por XP (um claim de 3★ ia do nível 1 ao 46).
+    O valor não depende de `nivel` quando a conta é informada.
 
     Sem conta informada mantém a curva antiga apenas para compatibilidade
     com utilitários legados que não têm uma Cidade para consultar.
     """
     if guild_id is not None and user_id is not None:
         from pandora import cidade
-        return max(1, round(cidade.taxa_xp_progressao_por_hora(guild_id, user_id) * 6))
+        return max(XP_BASE_NIVEL_PROGRESSAO, round(cidade.taxa_xp_progressao_por_hora(guild_id, user_id) * 6))
     bruto = XP_BASE_NIVEL_PROGRESSAO * (XP_TAXA_CRESCIMENTO_PROGRESSAO ** (nivel - 1))
     return round(bruto / 10) * 10
 
@@ -1332,11 +1335,11 @@ def creditar_xp_progressao(guild_id, user_id, quantidade, origem, motivo=None, r
     if quantidade <= 0:
         return estado["nivel"], estado["xp"], False
     nivel, xp = estado["nivel"], estado["xp"] + quantidade
-    subiu = False
-    while xp >= xp_necessario_nivel(nivel, guild_id, user_id):
-        xp -= xp_necessario_nivel(nivel, guild_id, user_id)
-        nivel += 1
-        subiu = True
+    # Calculado uma vez: varre a coleção inteira e não depende do nível.
+    necessario = xp_necessario_nivel(nivel, guild_id, user_id)
+    niveis, xp = divmod(xp, necessario)
+    nivel += niveis
+    subiu = niveis > 0
     agora = datetime.now(timezone.utc).isoformat()
     with conexao() as conn:
         conn.execute(

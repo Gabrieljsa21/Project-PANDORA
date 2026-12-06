@@ -15,16 +15,16 @@ a Torre nunca reduz andar). Opções: (1) manter, e a conta só volta a
 avançar quando o Power alcançar; (2) script que recalcula o andar de
 todas as contas pelo Power real. A (1) é o comportamento de hoje.
 
-### Curva de XP de conta sem Cidade (2026-12-06)
+### Nível de Progressão inflado em duas contas (2026-12-06)
 
-**Prioridade:** Alta | **Complexidade:** Baixa
+**Prioridade:** Média | **Complexidade:** Baixa (manter) / Média (migrar)
 
-`xp_necessario_nivel` cobra 6 horas da produção de Cultura, com piso de
-1 XP. Conta sem Cultura sobe um nível por XP: um claim de 3★ leva do
-nível 1 ao 46, inflando rolls, claims e chance de raridade ligados ao
-nível. Decidir o piso (por exemplo, a curva antiga
-`XP_BASE_NIVEL_PROGRESSAO` enquanto a Cultura render menos que ela). Teste
-em `xfail`: `testar_claim_em_conta_nova_nao_dispara_dezenas_de_niveis`.
+Antes do piso de 150 XP (0.3.5), conta com pouca Cultura subia quase um
+nível por XP. Duas das três contas estão nos níveis 6.976 e 3.947 (a
+principal está no 223), e o nível alimenta rolls, claims e chance de
+raridade. Mesma escolha da Torre: (1) manter, já que agora sobem no ritmo
+certo; (2) recalcular o nível pelo XP total do ledger
+(`colecao_xp_progressao_ledger`) com a regra atual.
 
 ### Duas personagens fora do catálogo (2026-09-06)
 
