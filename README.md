@@ -72,6 +72,10 @@ python scripts/migrar_de_eris.py
 
 O script só lê o banco de origem e pode ser executado mais de uma vez.
 
+## Logs
+
+O PANDORA é uma biblioteca e não grava arquivo de log próprio. As mensagens saem pelo logger `pandora` no stdout, que o ERIS redireciona para o log dele. O nível padrão é INFO; `PANDORA_LOG_NIVEL=DEBUG` liga os rastros detalhados de Séries Favoritas e Batalha. Enquanto o código não migrar para `%LOCALAPPDATA%\Ecossistema\PANDORA\Logs\`, o destino do arquivo é o do ERIS.
+
 ## Documentação
 
 - [Funcionalidades](docs/FUNCIONALIDADES.md)
@@ -80,6 +84,7 @@ O script só lê o banco de origem e pode ser executado mais de uma vez.
 - [Especificações](docs/specs/)
 - [Histórico de versões](CHANGELOG.md)
 - [Fórmulas e balanceamento](docs/FORMULAS_E_BALANCEAMENTO.md)
+- [Padrão dos projetos do ecossistema](../Project-GAIA/docs/PADRAO_PROJETOS.md)
 
 ## Situação atual
 
