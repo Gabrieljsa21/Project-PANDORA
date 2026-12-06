@@ -7,6 +7,12 @@ Histórico de alto nível do que muda no PANDORA, por versão. Ver
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-06
+
+### Alterado (2026-12-06, logo e ícone)
+
+- **Dois arquivos de identidade, no padrão do ecossistema:** `assets/logo_pandora.png` (arte completa, 512 px, 74 KB) para tamanhos grandes, usado no README; `assets/icone_pandora.png` e `assets/icone_pandora.ico` (carta central, 256 px, 22 KB) para tamanhos pequenos. Antes era um PNG só, de 2 MB, mostrado com 180 px. Pedido do usuário: **"Nos vamos padronizar ter 2 icones p cd projetos [...] um mais detalhado p ser maior, e outro minimalista p ser menor"**.
+
 ## [0.3.2] - 2026-12-03
 
 ### Corrigido (2026-12-03, ícone do projeto)
