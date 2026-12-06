@@ -2538,6 +2538,28 @@ entrega um SQLite novo por teste. `testar_contrato_usado_pelo_bot` fixa as
 assinaturas e os nomes que o ERIS importa: mudar uma assinatura pública sem
 mudar o ERIS foi o que deixou o `/merge` quebrado por dois meses.
 
+## Claim que consome antes e limpeza de cards ao registrar (2026-12-06, 0.3.4)
+
+**Claim.** A ordem virou consumir, reivindicar e, se perder, devolver
+(`db.devolver_claim`, limitado ao teto do ciclo). Checar com
+`claims_disponiveis` e só consumir depois deixava um segundo clique entrar
+entre os dois passos. `_consumir_recurso` abre com `BEGIN IMMEDIATE`, então
+a leitura do saldo já segura a trava de escrita do SQLite; sem isso, duas
+threads liam o mesmo saldo antes de qualquer uma gravar.
+`serializar_por_jogador` não resolveria: a trava é reentrante e o teste
+simula o segundo clique na mesma thread.
+
+**Cards pendentes.** A limpeza preguiçosa continua sem job, mas roda também
+ao registrar. O caminho de escrita é o único garantido em uso quando os
+rolls são automáticos.
+
+**Testes.** Gacha, Torre e World Boss ganharam testes de comportamento pela
+API pública (`testar_gacha.py`, `testar_torre.py`, `testar_worldboss.py`).
+A fixture `xp_curva_fixa` troca `xp_necessario_nivel` pela curva fixa: com
+a curva real e sem Cidade, um claim sobe dezenas de níveis e cada nível
+abre cerca de 13 conexões, o que deixava o teste lento (bug registrado no
+CHANGELOG, pendente de decisão).
+
 ## Pendências
 
 - UI (`paineis.py`/`consulta.py`/`economia.py`) continua misturada com

@@ -203,6 +203,7 @@ from pandora.db.economia import (
     comprar_upgrade_claims_ate,
     comprar_upgrade_rolls_ate,
     consumir_claim,
+    devolver_claim,
     consumir_garantia,
     consumir_roll,
     consumir_rolls,

@@ -45,7 +45,9 @@ def series_bloqueadas(guild_id):
 # restart do processo (antes vivia só em `gacha._CARDS_REACAO_PENDENTES`,
 # em memória). `_limpar_cards_expirados` é chamada de dentro das outras
 # funções aqui - reset PREGUIÇOSO, mesmo padrão de sempre no ERIS (nenhum
-# job/cron varrendo a tabela sozinho).
+# job/cron varrendo a tabela sozinho). Desde a 0.3.4 também roda ao
+# registrar: com rolls automáticos e ninguém reagindo, só a leitura limpava
+# e a tabela chegou a 30 mil cards vencidos.
 # --------------------------------------------------------------------------
 
 def registrar_card_pendente(guild_id, message_id, personagem_id, emoji, expira_em_iso, acao="claim"):
@@ -56,6 +58,7 @@ def registrar_card_pendente(guild_id, message_id, personagem_id, emoji, expira_e
     usar `registrar_cards_pendentes` (1 conexão só, em vez de 1 por
     emoji)."""
     with conexao() as conn:
+        _limpar_cards_expirados(conn, datetime.now(timezone.utc).isoformat())
         conn.execute(
             "INSERT INTO colecao_cards_pendentes (message_id, emoji, guild_id, personagem_id, acao, expira_em) "
             "VALUES (?, ?, ?, ?, ?, ?) "
@@ -72,6 +75,7 @@ def registrar_cards_pendentes(guild_id, message_id, personagem_id, itens_emoji_a
     conexão SQLite nova por emoji (2 aberturas viravam 2 antes; pra um
     roll de 50 isso é 100 conexões a mais só nessa parte)."""
     with conexao() as conn:
+        _limpar_cards_expirados(conn, datetime.now(timezone.utc).isoformat())
         for emoji, acao in itens_emoji_acao:
             conn.execute(
                 "INSERT INTO colecao_cards_pendentes (message_id, emoji, guild_id, personagem_id, acao, expira_em) "
