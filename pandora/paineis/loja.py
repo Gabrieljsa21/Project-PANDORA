@@ -100,6 +100,7 @@ class ViewLoja(ViewPandora):
         if not await self._somente_autor(interaction):
             return
         nivel_atual = db.nivel_upgrade_rolls(self.guild_id, interaction.user.id)
+        desconto = db.desconto_da_conta(self.guild_id, interaction.user.id)
         saldo = db.saldo_wishards(self.guild_id, interaction.user.id)
 
         async def _confirmar(interacao_confirmacao, alvo):
@@ -111,7 +112,7 @@ class ViewLoja(ViewPandora):
 
         view = _ViewEscolherAlvo(
             "Upgrade de rolls", nivel_atual, nivel_atual + _TETO_OPCOES_DROPDOWN_LOJA,
-            lambda alvo: db.custo_total_upgrade_rolls_ate(nivel_atual, alvo),
+            lambda alvo: db.custo_total_upgrade_rolls_ate(nivel_atual, alvo, desconto),
             "WiShards", _confirmar, _cancelar, saldo_atual=saldo,
         )
         await interaction.response.send_message("Escolha até qual nível de Upgrade de rolls ir:", view=view, ephemeral=True)
@@ -122,6 +123,7 @@ class ViewLoja(ViewPandora):
         if not await self._somente_autor(interaction):
             return
         nivel_atual = db.nivel_upgrade_claims(self.guild_id, interaction.user.id)
+        desconto = db.desconto_da_conta(self.guild_id, interaction.user.id)
         saldo = db.saldo_wishards(self.guild_id, interaction.user.id)
 
         async def _confirmar(interacao_confirmacao, alvo):
@@ -133,7 +135,7 @@ class ViewLoja(ViewPandora):
 
         view = _ViewEscolherAlvo(
             "Upgrade de claims", nivel_atual, nivel_atual + _TETO_OPCOES_DROPDOWN_LOJA,
-            lambda alvo: db.custo_total_upgrade_claims_ate(nivel_atual, alvo),
+            lambda alvo: db.custo_total_upgrade_claims_ate(nivel_atual, alvo, desconto),
             "WiShards", _confirmar, _cancelar, saldo_atual=saldo,
         )
         await interaction.response.send_message("Escolha até qual nível de Upgrade de claims ir:", view=view, ephemeral=True)
@@ -226,16 +228,11 @@ class _ViewEscolherRaridadeLoja(ViewPandora):
             await interaction.response.send_modal(_ModalBuscarNomeLoja(self._view_loja, raridade))
 
     async def _confirmar_garantir(self, interaction: discord.Interaction, raridade):
-        preco = db.PRECOS_GARANTIA[raridade]
+        preco = db.preco_garantia(raridade, db.desconto_da_conta(self._view_loja.guild_id, interaction.user.id))
 
         async def _confirmar(interacao_confirmacao: discord.Interaction):
-            if db.debitar_wishards(self._view_loja.guild_id, interacao_confirmacao.user.id, preco, "loja_garantia", f"garantia {raridade}estrelas") is None:
-                await interacao_confirmacao.response.edit_message(content=f"Custa {_fmt_numero(preco)} WiShards e você não tem o suficiente.", view=None)
-                return
-            db.definir_garantia(self._view_loja.guild_id, interacao_confirmacao.user.id, raridade)
-            await interacao_confirmacao.response.edit_message(
-                content=f"Garantido: seu próximo roll vai ser {raridade}⭐ ou mais (custou {_fmt_numero(preco)} WiShards).", view=None,
-            )
+            _ok, mensagem = db.comprar_garantia(self._view_loja.guild_id, interacao_confirmacao.user.id, raridade)
+            await interacao_confirmacao.response.edit_message(content=mensagem, view=None)
 
         view = _ViewConfirmar(_confirmar)
         await interaction.response.edit_message(content=f"Garantir {raridade}⭐ custa {_fmt_numero(preco)} WiShards - confirma?", view=view)
@@ -272,12 +269,12 @@ class _ModalBuscarNomeLoja(ModalPandora, title="Comprar personagem"):
         if not personagens:
             mensagem = (
                 f'Nenhuma personagem {gacha.estrelas_por_raridade(self._raridade)} livre parecida com "{texto}" nesse servidor.'
-                if texto else economia.formatar_loja(self._raridade, personagens)
+                if texto else economia.formatar_loja(self._raridade, personagens, db.desconto_da_conta(self._view_loja.guild_id, self._view_loja.autor_id))
             )
             await interaction.edit_original_response(content=mensagem, view=None)
             return
         view = _ViewComprarPersonagem(self._view_loja, self._raridade, personagens)
-        await interaction.edit_original_response(content=economia.formatar_loja(self._raridade, personagens), view=view)
+        await interaction.edit_original_response(content=economia.formatar_loja(self._raridade, personagens, db.desconto_da_conta(self._view_loja.guild_id, self._view_loja.autor_id)), view=view)
 
 
 class _ViewComprarPersonagem(ViewPandora):
@@ -301,7 +298,7 @@ class _ViewComprarPersonagem(ViewPandora):
             return discord.SelectOption(label=p["nome"][:100], description=texto, value=str(indice), emoji=emoji)
 
         select = discord.ui.Select(
-            placeholder=f"Comprar por {_fmt_numero(db.PRECOS_LOJA[raridade])} WiShards...",
+            placeholder=f"Comprar por {_fmt_numero(db.preco_loja(raridade, db.desconto_da_conta(view_loja.guild_id, view_loja.autor_id)))} WiShards...",
             options=[_opcao(indice, p) for indice, p in enumerate(personagens)],
         )
         select.callback = self._comprar

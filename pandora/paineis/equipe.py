@@ -262,6 +262,7 @@ def _fluxo_comprar_item_view(guild_id, autor_id, chave):
             await interaction.response.send_message("Esse painel não é seu.", ephemeral=True)
             return
         saldo = db.saldo_wishards(guild_id, interaction.user.id)
+        desconto = db.desconto_da_conta(guild_id, interaction.user.id)
 
         async def _confirmar(interacao_confirmacao, quantidade):
             ok, mensagem = itens.comprar_item(guild_id, interacao_confirmacao.user.id, chave, quantidade)
@@ -272,7 +273,7 @@ def _fluxo_comprar_item_view(guild_id, autor_id, chave):
 
         view = _ViewEscolherAlvo(
             "Quantidade", 0, _TETO_OPCOES_DROPDOWN_LOJA,
-            lambda quantidade: itens.custo_total_item(guild_id, interaction.user.id, chave, quantidade),
+            lambda quantidade: itens.custo_total_item(guild_id, interaction.user.id, chave, quantidade, desconto),
             "WiShards", _confirmar, _cancelar, saldo_atual=saldo,
         )
         await interaction.response.send_message(

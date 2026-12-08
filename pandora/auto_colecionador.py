@@ -37,11 +37,11 @@ de bot nunca compra nenhum, `rolar_sem_cooldown` nem olha pra
 import asyncio
 from datetime import datetime, timezone
 
-import discord
 from discord.ext import tasks
 
 from pandora import db, gacha
 from pandora.registro import log
+from pandora.ui_base import enviar_sem_falhar
 
 # 🔥 Minuto de disparo (roll) e de decisão (claim) por papel - pedido
 # explícito do usuário. Só os papéis "principal" (GAIA) e "musica" (ERIS)
@@ -215,10 +215,7 @@ class AutoColecionador:
                 continue  # corrida de última hora - um humano clicou entre o filtro e agora
             log.info(f" [ERIS] Auto-colecionador ({self.client.user}) reivindicou {personagem['nome']} (popularidade {personagem.get('popularidade', 0)}) em {guild_id}.")
             if item["view"].mensagem is not None:
-                try:
-                    await item["view"].mensagem.channel.send(embed=embed)
-                except discord.HTTPException:
-                    pass
+                await enviar_sem_falhar(item["view"].mensagem.channel.send(embed=embed), "anúncio da auto-coleta")
 
 
 class AutoColecionadorUsuarios:
@@ -364,7 +361,4 @@ class AutoColecionadorUsuarios:
                 continue
             log.info(f" [ERIS] Auto-coleta ({membro.display_name}) reivindicou {personagem['nome']} (popularidade {personagem.get('popularidade', 0)}) em {guild_id}.")
             if item["view"].mensagem is not None:
-                try:
-                    await item["view"].mensagem.channel.send(embed=embed)
-                except discord.HTTPException:
-                    pass
+                await enviar_sem_falhar(item["view"].mensagem.channel.send(embed=embed), "anúncio da auto-coleta")

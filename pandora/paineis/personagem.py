@@ -340,6 +340,8 @@ class _ViewNivel(ViewPandora):
         nivel_atual = db.nivel_personagem(self.guild_id, self.autor_id, self.personagem["id"])
         raridade = self.personagem["raridade"]
 
+        desconto = db.desconto_da_conta(self.guild_id, self.autor_id)
+
         async def _confirmar(interacao_confirmacao, alvo):
             ok, mensagem = db.subir_nivel_ate(self.guild_id, interacao_confirmacao.user.id, self.personagem["id"], alvo)
             if ok:
@@ -353,7 +355,7 @@ class _ViewNivel(ViewPandora):
 
         view_escolher = _ViewEscolherAlvo(
             "Nível", nivel_atual, db.NIVEL_MAXIMO_PERSONAGEM,
-            lambda alvo: db.custo_total_ate_nivel(raridade, nivel_atual, alvo),
+            lambda alvo: db.custo_total_ate_nivel(raridade, nivel_atual, alvo, desconto),
             "WiShards", _confirmar, _cancelar,
             saldo_atual=db.saldo_wishards(self.guild_id, self.autor_id),
         )
@@ -363,6 +365,8 @@ class _ViewNivel(ViewPandora):
     async def upar_afinidade(self, interaction: discord.Interaction, botao: discord.ui.Button):
         """Mesmo dropdown de "Upar Nível", pra Afinidade/Soulstone."""
         afinidade_atual = db.afinidade(self.guild_id, self.autor_id, self.personagem["id"])
+
+        desconto = db.desconto_da_conta(self.guild_id, self.autor_id)
 
         async def _confirmar(interacao_confirmacao, alvo):
             ok, mensagem = db.subir_afinidade_ate(self.guild_id, interacao_confirmacao.user.id, self.personagem["id"], alvo)
@@ -377,7 +381,7 @@ class _ViewNivel(ViewPandora):
 
         view_escolher = _ViewEscolherAlvo(
             "Afinidade", afinidade_atual, db.NIVEL_MAXIMO_AFINIDADE,
-            lambda alvo: db.custo_total_ate_afinidade(afinidade_atual, alvo),
+            lambda alvo: db.custo_total_ate_afinidade(afinidade_atual, alvo, desconto),
             "Soulstone", _confirmar, _cancelar,
             saldo_atual=db.saldo_soulstone(self.guild_id, self.autor_id),
         )

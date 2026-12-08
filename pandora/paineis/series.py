@@ -917,7 +917,8 @@ class _ViewNavegarSerie(ViewPandora):
                 f'Nenhuma personagem livre pra comprar em "{self.serie}" - já foram todas reivindicadas.', ephemeral=True,
             )
             return
-        preco_total = sum(db.PRECOS_LOJA[p["raridade"]] for p in livres)
+        desconto = await asyncio.to_thread(db.desconto_da_conta, self.guild_id, interaction.user.id)
+        preco_total = sum(db.preco_loja(p["raridade"], desconto) for p in livres)
         saldo = await asyncio.to_thread(db.saldo_wishards, self.guild_id, interaction.user.id)
         aviso_saldo = " - **saldo insuficiente pra tudo, vai comprar o que der**" if saldo < preco_total else ""
         texto = (
@@ -967,7 +968,7 @@ class _ViewNavegarSerie(ViewPandora):
         self._botao_favoritar.label = "Desfavoritar" if favorita else "Favoritar"
         self._botao_favoritar.style = discord.ButtonStyle.success if favorita else discord.ButtonStyle.secondary
         if dono_id is None:
-            preco = db.PRECOS_LOJA[personagem["raridade"]]
+            preco = db.preco_loja(personagem["raridade"], db.desconto_da_conta(self.guild_id, self.autor_id))
             embed.add_field(name="Status", value=f"🛒 Disponível - {_fmt_numero(preco)} WiShards", inline=True)
             self._botao_comprar.disabled = False
             self._botao_comprar.label = f"Comprar ({_fmt_numero(preco)})"

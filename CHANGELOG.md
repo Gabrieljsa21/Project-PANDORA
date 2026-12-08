@@ -7,6 +7,28 @@ Histórico de alto nível do que muda no PANDORA, por versão. Ver
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
+Leva pedida depois do levantamento de pendências: **"Tudo. pendencias e sugestoes"**.
+
+### Adicionado (2026-12-08, desconto de Progressão)
+
+- **O desconto de Nível de Progressão (até 25%) agora vale em todo gasto da Loja e em Upar Nível/Afinidade:** Comprar, Garantir raridade, itens, Upgrade de rolls e de claims, além de Upar Nível e Afinidade, individual e em massa. Antes valia só em Treinamento e Maestria da Coleção. Os preços mostrados nas telas já vêm com o desconto. O XP de Upar Nível continua calculado sobre o preço cheio. Troca, aposta da Batalha e total gasto do Perfil seguem pelo preço cheio, porque são valores de referência.
+- **Nova `db.comprar_garantia`** cobra e grava a garantia numa função só. O comando `/loja garantir` do ERIS ainda monta o próprio débito; a troca fica com o ERIS.
+
+### Corrigido (2026-12-08, queda de rede)
+
+- **Queda de conexão com o Discord não interrompe mais a auto-coleta nem deixa erro solto no log.** `aiohttp.ClientOSError` (WinError 121) não era tratado: no fim do card de claim múltiplo virava "Task exception was never retrieved", e na auto-coleta abortava o laço depois dos claims já feitos, sem marcar os botões nem anunciar as personagens seguintes (log do ERIS de 06/12, 03:57 e 04:08). Agora vira um aviso de uma linha.
+
+### Alterado (2026-12-08, busca)
+
+- **A busca por nome aceita o nome original, o romanizado e grafia aproximada.** "Gwendolyn Stacy" e "Gwen Stacy" acham "Gwendylon Stacy", e "Shia Haulia" acha "Shia Hauria". As duas personagens dadas como fora do catálogo já estavam lá com essa grafia, então não houve cadastro, e o item saiu do TODO.
+
+### Removido do TODO (2026-12-08)
+
+- **Andar da Torre inflado:** a decisão foi **"Recalcular todas"**, mas o ensaio mostrou que não há o que recalcular. A única conta com progresso está no andar 529 e o Power dela sustenta até o 576, então nada foi gravado.
+- **Suíte de testes lenta:** os 79 testes levaram 47 s com a máquina livre (os 337 s do levantamento eram carga da máquina). Nenhuma mudança.
+
 ## [0.3.6] - 2026-12-06
 
 ### Corrigido (2026-12-06, nível de Progressão inflado)

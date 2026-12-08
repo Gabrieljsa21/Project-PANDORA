@@ -226,6 +226,15 @@ XP para o próximo nível = XP de Progressão/h da Cultura × 6
 
 Assim, mantendo a produção da Cidade constante, cada nível leva aproximadamente seis horas. Outras fontes de XP continuam acelerando o progresso, mas não aumentam o requisito do próximo nível.
 
+## Desconto de Progressão
+
+```text
+Desconto = min(25%, floor(Progressão / 20) × 0,5%)
+Preço    = max(1, round(Preço cheio × (1 - Desconto)))
+```
+
+Vale em todo gasto da Loja (Comprar, Garantir raridade, itens, Upgrade de rolls e de claims, Treinamento e Maestria da Coleção) e em Upar Nível/Afinidade, individual e em massa. Fica de fora o que é valor de referência, não compra: o valor de loja na Troca, a aposta da Batalha e o total gasto do Perfil usam o preço cheio. O XP de Progressão de Upar Nível (`custo ÷ 5`) é calculado sobre o preço cheio, para o desconto não reduzir o XP. Construção não entra: ela tem curva própria, ligada à régua `Progressão ÷ 2`.
+
 ## Custos de Construção
 
 Cada nível custa o preço da faixa de dez do seu nível-alvo. De Lv1–10, o custo é 100K por nível; Lv11–20 custa 250K; a tabela segue até Lv200 (5M por nível em Lv191–200). Depois disso, cada faixa de dez acrescenta 500K ao custo unitário da faixa anterior.

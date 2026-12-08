@@ -3,6 +3,7 @@
 
 Parte de `pandora.db` (dividido por domínio em 2026-11-10); de fora do
 pacote, continuar usando `from pandora import db` e `db.<nome>`."""
+import difflib
 import unicodedata
 from datetime import datetime, timezone
 from pandora.db.nucleo import (
@@ -235,16 +236,43 @@ def personagem_por_id(personagem_id):
         return dict(linha) if linha else None
 
 
+_NOMES_DA_PERSONAGEM = "LOWER(nome) LIKE ? OR LOWER(nome_romanizado) LIKE ? OR LOWER(nome_original) LIKE ?"
+_SIMILARIDADE_MINIMA_BUSCA = 0.75
+
+
+def _parecida_com(termo, personagem):
+    """Nota de 0 a 1 entre o termo e o nome mais parecido da personagem
+    (exibido, original ou romanizado)."""
+    nomes = (personagem.get("nome"), personagem.get("nome_original"), personagem.get("nome_romanizado"))
+    return max((difflib.SequenceMatcher(None, termo, n.lower()).ratio() for n in nomes if n), default=0.0)
+
+
 def buscar_personagens(termo, limite=10):
-    padrao = f"%{termo.lower()}%"
+    """Busca no catálogo pelo nome exibido, original ou romanizado. Se o
+    trecho exato não acha o bastante, tenta grafia aproximada (2026-12-08:
+    "Shia Haulia" está no catálogo como "Shia Hauria"): pega quem tem
+    alguma palavra do termo no nome e fica com quem se parece com o termo
+    inteiro."""
+    termo = termo.strip().lower()
+    padrao = f"%{termo}%"
     with conexao() as conn:
         linhas = conn.execute(
-            "SELECT * FROM colecao_personagens WHERE ativo = 1 AND ("
-            "LOWER(nome) LIKE ? OR LOWER(nome_romanizado) LIKE ? OR LOWER(nome_original) LIKE ?"
-            ") ORDER BY popularidade DESC LIMIT ?",
+            f"SELECT * FROM colecao_personagens WHERE ativo = 1 AND ({_NOMES_DA_PERSONAGEM}) "
+            "ORDER BY popularidade DESC LIMIT ?",
             (padrao, padrao, padrao, limite),
         ).fetchall()
-        return [dict(r) for r in linhas]
+        achadas = [dict(r) for r in linhas]
+        palavras = [p for p in termo.split() if len(p) >= 3]
+        if len(achadas) >= limite or len(palavras) < 2:
+            return achadas
+        filtro = " OR ".join(f"({_NOMES_DA_PERSONAGEM})" for _ in palavras)
+        params = [f"%{p}%" for p in palavras for _ in range(3)]
+        candidatas = conn.execute(f"SELECT * FROM colecao_personagens WHERE ativo = 1 AND ({filtro})", params).fetchall()
+    ids = {p["id"] for p in achadas}
+    parecidas = [(nota, p) for p in map(dict, candidatas) if p["id"] not in ids
+                 and (nota := _parecida_com(termo, p)) >= _SIMILARIDADE_MINIMA_BUSCA]
+    parecidas.sort(key=lambda par: (par[0], par[1]["popularidade"] or 0), reverse=True)
+    return achadas + [p for _nota, p in parecidas[:limite - len(achadas)]]
 
 
 def personagens_por_popularidade(limite, permitir_nsfw):
@@ -293,8 +321,9 @@ def personagens_livres_por_raridade_e_nome(guild_id, raridade, permitir_nsfw, no
     por raridade, impossível de achar uma personagem ESPECÍFICA numa
     raridade com milhares de livres. Ordenado por popularidade DESC
     (mesmo critério de todo dropdown que lista personagem)."""
-    filtros = ["p.ativo = 1", "p.raridade = ?", "LOWER(p.nome) LIKE LOWER(?)"]
-    params = [raridade, f"%{nome}%"]
+    filtros = ["p.ativo = 1", "p.raridade = ?",
+               "(LOWER(p.nome) LIKE LOWER(?) OR LOWER(p.nome_original) LIKE LOWER(?) OR LOWER(p.nome_romanizado) LIKE LOWER(?))"]
+    params = [raridade, f"%{nome}%", f"%{nome}%", f"%{nome}%"]
     if not permitir_nsfw:
         filtros.append("p.nsfw = 0")
     filtros.append("p.id NOT IN (SELECT personagem_id FROM colecao_propriedade WHERE guild_id = ?)")
@@ -1034,18 +1063,18 @@ def custo_proximo_nivel(raridade, nivel_atual):
     return CUSTO_NIVEL_POR_PONTO * raridade * nivel_alvo
 
 
-def custo_total_ate_nivel(raridade, nivel_atual, nivel_alvo):
+def custo_total_ate_nivel(raridade, nivel_atual, nivel_alvo, desconto=0.0):
     """Soma o custo de CADA degrau de `nivel_atual` até `nivel_alvo`
     (2026-08-30, pedido do usuário: "o botao de upar nivel... tem de ser
     um dropdown, p permitir pular ate o maximo... vc retorna o custo") -
     0 se `nivel_alvo` não for maior que o atual."""
     if nivel_alvo <= nivel_atual:
         return 0
-    return sum(custo_proximo_nivel(raridade, n) for n in range(nivel_atual, nivel_alvo))
+    return aplicar_desconto(sum(custo_proximo_nivel(raridade, n) for n in range(nivel_atual, nivel_alvo)), desconto)
 
 
 @serializar_por_jogador
-def subir_nivel_ate(guild_id, user_id, personagem_id, nivel_alvo):
+def subir_nivel_ate(guild_id, user_id, personagem_id, nivel_alvo, desconto=None):
     """Devolve (ok: bool, mensagem: str) - pula DIRETO pro `nivel_alvo`
     (2026-08-30, substitui o antigo "+1 por clique" - dropdown escolhe o
     alvo, custo é a soma de todos os degraus). Exige ser o DONO da
@@ -1053,7 +1082,10 @@ def subir_nivel_ate(guild_id, user_id, personagem_id, nivel_alvo):
     (Favoritar/Divorciar/Merge).
 
     🔥 XP de Progressão (análise do usuário Seção 4) - proporcional ao
-    investimento (`custo // 5`), nunca a fonte principal por si só."""
+    investimento (`custo // 5`, sobre o preço cheio: o desconto de
+    Progressão não reduz o XP), nunca a fonte principal por si só.
+    `desconto=None` lê o da conta; o Investir em Massa passa o valor já
+    lido, para não repetir a consulta a cada personagem."""
     if str(dono_do_personagem(guild_id, personagem_id)) != str(user_id):
         return False, "Essa personagem não é sua."
     personagem = personagem_por_id(personagem_id)
@@ -1064,7 +1096,9 @@ def subir_nivel_ate(guild_id, user_id, personagem_id, nivel_alvo):
         return False, f"{personagem['nome']} já está no Nível {nivel_atual} ou acima."
     if nivel_alvo > NIVEL_MAXIMO_PERSONAGEM:
         return False, f"Nível máximo é {NIVEL_MAXIMO_PERSONAGEM}."
-    custo = custo_total_ate_nivel(personagem["raridade"], nivel_atual, nivel_alvo)
+    if desconto is None:
+        desconto = desconto_da_conta(guild_id, user_id)
+    custo = custo_total_ate_nivel(personagem["raridade"], nivel_atual, nivel_alvo, desconto)
     if debitar_wishards(guild_id, user_id, custo, "upgrade_nivel_personagem", personagem["nome"], str(personagem_id)) is None:
         return False, f"Custa {fmt_numero(custo)} WiShards e você não tem o suficiente."
     with conexao() as conn:
@@ -1073,7 +1107,7 @@ def subir_nivel_ate(guild_id, user_id, personagem_id, nivel_alvo):
             "ON CONFLICT(guild_id, user_id, personagem_id) DO UPDATE SET nivel = excluded.nivel",
             (str(guild_id), str(user_id), personagem_id, nivel_alvo),
         )
-    xp = custo // 5
+    xp = custo_total_ate_nivel(personagem["raridade"], nivel_atual, nivel_alvo) // 5
     creditar_xp_progressao(guild_id, user_id, xp, "upar_nivel_personagem", personagem["nome"], str(personagem_id))
     return True, f"{personagem['nome']} subiu pro nível {nivel_alvo}! (custou {fmt_numero(custo)} WiShards, +{fmt_numero(xp)} XP de Progressão)"
 
@@ -1092,17 +1126,17 @@ def custo_proximo_afinidade(afinidade_atual):
     return afinidade_atual + 1
 
 
-def custo_total_ate_afinidade(afinidade_atual, afinidade_alvo):
+def custo_total_ate_afinidade(afinidade_atual, afinidade_alvo, desconto=0.0):
     """Soma o custo de CADA degrau de `afinidade_atual` até `afinidade_
     alvo` (2026-08-30, mesmo dropdown-com-total de `custo_total_ate_
     nivel`) - 0 se `afinidade_alvo` não for maior que a atual."""
     if afinidade_alvo <= afinidade_atual:
         return 0
-    return sum(a + 1 for a in range(afinidade_atual, afinidade_alvo))
+    return aplicar_desconto(sum(a + 1 for a in range(afinidade_atual, afinidade_alvo)), desconto)
 
 
 @serializar_por_jogador
-def subir_afinidade_ate(guild_id, user_id, personagem_id, afinidade_alvo):
+def subir_afinidade_ate(guild_id, user_id, personagem_id, afinidade_alvo, desconto=None):
     """Devolve (ok: bool, mensagem: str) - pula DIRETO pra `afinidade_
     alvo` (2026-08-30, mesmo padrão de `subir_nivel_ate`), gasta SOULSTONE
     em vez de WiShards. NUNCA seta `is_soulmate` (decisão do usuário: "o
@@ -1120,7 +1154,9 @@ def subir_afinidade_ate(guild_id, user_id, personagem_id, afinidade_alvo):
         return False, f"{personagem['nome']} já está na Afinidade {afinidade_atual} ou acima."
     if afinidade_alvo > NIVEL_MAXIMO_AFINIDADE:
         return False, f"Afinidade máxima é {NIVEL_MAXIMO_AFINIDADE}."
-    custo = custo_total_ate_afinidade(afinidade_atual, afinidade_alvo)
+    if desconto is None:
+        desconto = desconto_da_conta(guild_id, user_id)
+    custo = custo_total_ate_afinidade(afinidade_atual, afinidade_alvo, desconto)
     if debitar_soulstone(guild_id, user_id, custo, "upgrade_afinidade", personagem["nome"], str(personagem_id)) is None:
         return False, f"Custa {fmt_numero(custo)} Soulstone e você não tem o suficiente."
     with conexao() as conn:
@@ -1404,13 +1440,12 @@ def bonus_cp_global(guild_id, user_id):
 # bônus de CP (menos generosos de propósito, são 3 sistemas a mais
 # empilhando no mesmo Nível, não só mais um).
 #
-# 1) Desconto de custo (WiShards/Soulstone) - aplicado por enquanto só em
-# Treinamento Global/Potencial da Coleção (`custo_total_treinamento_ate`/
-# `custo_total_potencial_ate`) - os 2 upgrades que motivaram esta conversa
-# inteira de balance. Loja "Comprar"/Upgrade de Rolls/Claims/Investir em
-# Massa (Upar Nível/Afinidade) ainda NÃO usam este desconto - ver
-# `docs/TODO.md` ("expandir desconto de Nível de Progressão pros outros
-# custos") pra não esquecer a expansão.
+# 1) Desconto de custo (WiShards/Soulstone): Treinamento Global, Potencial
+# da Coleção e, desde a 0.4.0, Loja (Comprar, Garantir raridade, itens,
+# Upgrade de Rolls/Claims) e Upar Nível/Afinidade (individual e em massa).
+# Fica de fora o que não é compra: valor de troca, aposta da Batalha e o
+# total gasto do Perfil continuam pelo preço cheio. Quem calcula preço em
+# loop lê `desconto_da_conta` uma vez e passa o valor adiante.
 NIVEIS_POR_PONTO_DESCONTO_CUSTO = 20
 DESCONTO_POR_PONTO_NIVEL = 0.005
 DESCONTO_MAXIMO_NIVEL = 0.25
@@ -1423,6 +1458,18 @@ def desconto_por_nivel_progressao(nivel):
     ler de novo o mesmo valor."""
     pontos = nivel // NIVEIS_POR_PONTO_DESCONTO_CUSTO
     return min(DESCONTO_MAXIMO_NIVEL, pontos * DESCONTO_POR_PONTO_NIVEL)
+
+
+def desconto_da_conta(guild_id, user_id):
+    """Desconto de Progressão do jogador (uma consulta)."""
+    return desconto_por_nivel_progressao(progressao_conta(guild_id, user_id)["nivel"])
+
+
+def aplicar_desconto(custo, desconto):
+    """Preço com desconto; o que custava algo nunca fica de graça."""
+    if not desconto or custo <= 0:
+        return custo
+    return max(1, round(custo * (1 - desconto)))
 
 
 # 2) Bônus na chance de drop raro (World Boss) - pequeno, aditivo, teto
