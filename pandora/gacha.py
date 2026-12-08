@@ -32,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 import discord
 
 from pandora import db, gaia_webhook
-from pandora.ui_base import ViewPandora
+from pandora.ui_base import ViewPandora, enviar_sem_falhar
 
 # 🔥 Cards individuais com reação pra reivindicar, estilo Mudae (2026-08-29,
 # pedido do usuário: "quero que cada personagem seja enviada em uma
@@ -1008,20 +1008,14 @@ class ViewClaimMultiplo(ViewPandora):
         botao.disabled = True
         botao.label = rotulo[:80]
         if self.mensagem is not None:
-            try:
-                await self.mensagem.edit(view=self)
-            except discord.HTTPException:
-                pass
+            await enviar_sem_falhar(self.mensagem.edit(view=self), "marcar claim externo")
 
     async def on_timeout(self):
         if self.mensagem is None:
             return
         for item in self.children:
             item.disabled = True
-        try:
-            await self.mensagem.edit(view=self)
-        except discord.HTTPException:
-            pass
+        await enviar_sem_falhar(self.mensagem.edit(view=self), "timeout do claim múltiplo")
 
 
 def personagens_pendentes(guild_id, raridade=None, limite=None):

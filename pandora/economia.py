@@ -54,8 +54,8 @@ def avaliar_proposta_npc(proposta):
     return False, f"só {oferecido} de valor ofertado - precisava de pelo menos {limiar} (10x o que estava pedindo)."
 
 
-def formatar_loja(raridade, personagens):
-    preco = db.PRECOS_LOJA[raridade]
+def formatar_loja(raridade, personagens, desconto=0.0):
+    preco = db.preco_loja(raridade, desconto)
     if not personagens:
         return f"Nenhuma personagem {_ESTRELAS[raridade]} livre nesse servidor agora (será que já foi tudo comprado/reivindicado?)."
     linhas = [f"`#{p['id']}` {p['nome']}" for p in personagens]

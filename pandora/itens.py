@@ -176,13 +176,17 @@ def preco_unidade_loja(item, unidades_ja_compradas):
     return round(base * (FATOR_CRESCIMENTO_PRECO_LOJA ** unidades_ja_compradas))
 
 
-def custo_total_item(guild_id, user_id, item, quantidade):
+def custo_total_item(guild_id, user_id, item, quantidade, desconto=None):
     """Soma o preço de CADA unidade de 1..`quantidade`, a partir de quantas
     já foram compradas antes - mesmo padrão de "custo total até" usado nos
     upgrades sem teto (`db.custo_total_treinamento_ate` etc.), só que
-    somando UNIDADES em vez de NÍVEIS."""
+    somando UNIDADES em vez de NÍVEIS. `desconto=None` lê o de
+    Progressão da conta; quem monta várias opções passa o valor já lido."""
+    if desconto is None:
+        desconto = db.desconto_da_conta(guild_id, user_id)
     ja_comprado = db.total_comprado_item(guild_id, user_id, item)
-    return sum(preco_unidade_loja(item, ja_comprado + i) for i in range(quantidade))
+    bruto = sum(preco_unidade_loja(item, ja_comprado + i) for i in range(quantidade))
+    return db.aplicar_desconto(bruto, desconto)
 
 
 @db.serializar_por_jogador

@@ -18,6 +18,8 @@ from pandora.db.colecao import (
     dono_do_personagem,
     obter_configuracao_colecao,
     personagem_por_id,
+    aplicar_desconto,
+    desconto_da_conta,
     progressao_conta,
     reivindicar,
 )
@@ -44,6 +46,16 @@ PRECOS_LOJA = {1: 250, 2: 500, 3: 1000, 4: 2500, 5: 5000}
 PRECOS_GARANTIA = {raridade: preco // 2 for raridade, preco in PRECOS_LOJA.items() if raridade >= 3}
 
 
+def preco_loja(raridade, desconto=0.0):
+    """Preço de "Comprar" com o desconto de Progressão. `PRECOS_LOJA` cru
+    fica para o que é valor de referência (troca, aposta, total gasto)."""
+    return aplicar_desconto(PRECOS_LOJA[raridade], desconto)
+
+
+def preco_garantia(raridade, desconto=0.0):
+    return aplicar_desconto(PRECOS_GARANTIA[raridade], desconto)
+
+
 @serializar_por_jogador
 def comprar_personagem(guild_id, user_id, personagem_id):
     """Só personagens LIVRES nesse servidor podem ser compradas (Seção 10).
@@ -55,7 +67,7 @@ def comprar_personagem(guild_id, user_id, personagem_id):
         return False, "Não achei nenhum personagem com esse #id."
     if dono_do_personagem(guild_id, personagem_id) is not None:
         return False, "Essa personagem já tem dono nesse servidor."
-    preco = PRECOS_LOJA.get(personagem["raridade"])
+    preco = preco_loja(personagem["raridade"], desconto_da_conta(guild_id, user_id))
     if debitar_wishards(guild_id, user_id, preco, "loja_compra", personagem["nome"], str(personagem_id)) is None:
         return False, f"Custa {fmt_numero(preco)} WiShards e você não tem o suficiente."
     if not reivindicar(guild_id, personagem_id, user_id):
@@ -64,6 +76,17 @@ def comprar_personagem(guild_id, user_id, personagem_id):
 
     definir_afinidade_inicial(guild_id, user_id, personagem_id)
     return True, f"{personagem['nome']} comprada por {fmt_numero(preco)} WiShards."
+
+
+@serializar_por_jogador
+def comprar_garantia(guild_id, user_id, raridade_minima):
+    """Garantir raridade da Loja: cobra o preço com desconto de Progressão
+    e grava a garantia do próximo roll. Devolve (ok, mensagem)."""
+    preco = preco_garantia(raridade_minima, desconto_da_conta(guild_id, user_id))
+    if debitar_wishards(guild_id, user_id, preco, "loja_garantia", f"garantia {raridade_minima}estrelas") is None:
+        return False, f"Custa {fmt_numero(preco)} WiShards e você não tem o suficiente."
+    definir_garantia(guild_id, user_id, raridade_minima)
+    return True, f"Garantido: seu próximo roll vai ser {raridade_minima}⭐ ou mais (custou {fmt_numero(preco)} WiShards)."
 
 
 def definir_garantia(guild_id, user_id, raridade_minima):
@@ -502,13 +525,13 @@ def preco_upgrade_rolls(nivel):
     return PRECOS_UPGRADE_ROLLS[5] * (2 ** (nivel - 5))
 
 
-def custo_total_upgrade_rolls_ate(nivel_atual, nivel_alvo):
+def custo_total_upgrade_rolls_ate(nivel_atual, nivel_alvo, desconto=0.0):
     """Soma o custo de CADA nível de `nivel_atual` até `nivel_alvo` (mesmo
     padrão de `custo_total_treinamento_ate`) - 0 se `nivel_alvo` não for
     maior que o atual."""
     if nivel_alvo <= nivel_atual:
         return 0
-    return sum(preco_upgrade_rolls(n) for n in range(nivel_atual + 1, nivel_alvo + 1))
+    return aplicar_desconto(sum(preco_upgrade_rolls(n) for n in range(nivel_atual + 1, nivel_alvo + 1)), desconto)
 
 
 def nivel_upgrade_rolls(guild_id, user_id):
@@ -528,7 +551,7 @@ def comprar_upgrade_rolls_ate(guild_id, user_id, nivel_alvo):
     nivel_atual = nivel_upgrade_rolls(guild_id, user_id)
     if nivel_alvo <= nivel_atual:
         return False, f"Upgrade de rolls já está no nível {nivel_atual} ou acima."
-    custo = custo_total_upgrade_rolls_ate(nivel_atual, nivel_alvo)
+    custo = custo_total_upgrade_rolls_ate(nivel_atual, nivel_alvo, desconto_da_conta(guild_id, user_id))
     if debitar_wishards(guild_id, user_id, custo, "upgrade_rolls", f"nível {nivel_atual}->{nivel_alvo}") is None:
         return False, f"Custa {fmt_numero(custo)} WiShards e você não tem o suficiente."
     agora = datetime.now(timezone.utc).isoformat()
@@ -565,10 +588,10 @@ def preco_upgrade_claims(nivel):
     return PRECOS_UPGRADE_CLAIMS[5] * (2 ** (nivel - 5))
 
 
-def custo_total_upgrade_claims_ate(nivel_atual, nivel_alvo):
+def custo_total_upgrade_claims_ate(nivel_atual, nivel_alvo, desconto=0.0):
     if nivel_alvo <= nivel_atual:
         return 0
-    return sum(preco_upgrade_claims(n) for n in range(nivel_atual + 1, nivel_alvo + 1))
+    return aplicar_desconto(sum(preco_upgrade_claims(n) for n in range(nivel_atual + 1, nivel_alvo + 1)), desconto)
 
 
 def nivel_upgrade_claims(guild_id, user_id):
@@ -586,7 +609,7 @@ def comprar_upgrade_claims_ate(guild_id, user_id, nivel_alvo):
     nivel_atual = nivel_upgrade_claims(guild_id, user_id)
     if nivel_alvo <= nivel_atual:
         return False, f"Upgrade de claims já está no nível {nivel_atual} ou acima."
-    custo = custo_total_upgrade_claims_ate(nivel_atual, nivel_alvo)
+    custo = custo_total_upgrade_claims_ate(nivel_atual, nivel_alvo, desconto_da_conta(guild_id, user_id))
     if debitar_wishards(guild_id, user_id, custo, "upgrade_claims", f"nível {nivel_atual}->{nivel_alvo}") is None:
         return False, f"Custa {fmt_numero(custo)} WiShards e você não tem o suficiente."
     agora = datetime.now(timezone.utc).isoformat()

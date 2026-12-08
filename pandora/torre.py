@@ -744,12 +744,14 @@ def _investir_em_massa(guild_id, user_id, orcamento, nivel_maximo, obter_atual, 
 
 @db.serializar_por_jogador
 def investir_nivel_em_massa(guild_id, user_id, orcamento_wishards, colecao=None):
-    """Sobe Nível (WiShards) da MAIOR CP pra menor - Seção acima."""
+    """Sobe Nível (WiShards) da MAIOR CP pra menor - Seção acima. O
+    desconto de Progressão é lido uma vez e vale para a coleção inteira."""
+    desconto = db.desconto_da_conta(guild_id, user_id)
     return _investir_em_massa(
         guild_id, user_id, orcamento_wishards, db.NIVEL_MAXIMO_PERSONAGEM,
         obter_atual=lambda p: db.nivel_personagem(guild_id, user_id, p["id"]),
-        custo_ate=lambda p, atual, alvo: db.custo_total_ate_nivel(p["raridade"], atual, alvo),
-        subir_ate=lambda p, alvo: db.subir_nivel_ate(guild_id, user_id, p["id"], alvo),
+        custo_ate=lambda p, atual, alvo: db.custo_total_ate_nivel(p["raridade"], atual, alvo, desconto),
+        subir_ate=lambda p, alvo: db.subir_nivel_ate(guild_id, user_id, p["id"], alvo, desconto),
         colecao=colecao,
     )
 
@@ -757,10 +759,11 @@ def investir_nivel_em_massa(guild_id, user_id, orcamento_wishards, colecao=None)
 @db.serializar_por_jogador
 def investir_afinidade_em_massa(guild_id, user_id, orcamento_soulstone, colecao=None):
     """Sobe Afinidade (Soulstone) da MAIOR CP pra menor - Seção acima."""
+    desconto = db.desconto_da_conta(guild_id, user_id)
     return _investir_em_massa(
         guild_id, user_id, orcamento_soulstone, db.NIVEL_MAXIMO_AFINIDADE,
         obter_atual=lambda p: db.afinidade(guild_id, user_id, p["id"]),
-        custo_ate=lambda p, atual, alvo: db.custo_total_ate_afinidade(atual, alvo),
-        subir_ate=lambda p, alvo: db.subir_afinidade_ate(guild_id, user_id, p["id"], alvo),
+        custo_ate=lambda p, atual, alvo: db.custo_total_ate_afinidade(atual, alvo, desconto),
+        subir_ate=lambda p, alvo: db.subir_afinidade_ate(guild_id, user_id, p["id"], alvo, desconto),
         colecao=colecao,
     )
