@@ -3,6 +3,7 @@
 
 Parte de `pandora.db` (dividido por domínio em 2026-11-10); de fora do
 pacote, continuar usando `from pandora import db` e `db.<nome>`."""
+import difflib
 import unicodedata
 from datetime import datetime, timezone
 from pandora.db.nucleo import (
@@ -235,16 +236,43 @@ def personagem_por_id(personagem_id):
         return dict(linha) if linha else None
 
 
+_NOMES_DA_PERSONAGEM = "LOWER(nome) LIKE ? OR LOWER(nome_romanizado) LIKE ? OR LOWER(nome_original) LIKE ?"
+_SIMILARIDADE_MINIMA_BUSCA = 0.75
+
+
+def _parecida_com(termo, personagem):
+    """Nota de 0 a 1 entre o termo e o nome mais parecido da personagem
+    (exibido, original ou romanizado)."""
+    nomes = (personagem.get("nome"), personagem.get("nome_original"), personagem.get("nome_romanizado"))
+    return max((difflib.SequenceMatcher(None, termo, n.lower()).ratio() for n in nomes if n), default=0.0)
+
+
 def buscar_personagens(termo, limite=10):
-    padrao = f"%{termo.lower()}%"
+    """Busca no catálogo pelo nome exibido, original ou romanizado. Se o
+    trecho exato não acha o bastante, tenta grafia aproximada (2026-12-08:
+    "Shia Haulia" está no catálogo como "Shia Hauria"): pega quem tem
+    alguma palavra do termo no nome e fica com quem se parece com o termo
+    inteiro."""
+    termo = termo.strip().lower()
+    padrao = f"%{termo}%"
     with conexao() as conn:
         linhas = conn.execute(
-            "SELECT * FROM colecao_personagens WHERE ativo = 1 AND ("
-            "LOWER(nome) LIKE ? OR LOWER(nome_romanizado) LIKE ? OR LOWER(nome_original) LIKE ?"
-            ") ORDER BY popularidade DESC LIMIT ?",
+            f"SELECT * FROM colecao_personagens WHERE ativo = 1 AND ({_NOMES_DA_PERSONAGEM}) "
+            "ORDER BY popularidade DESC LIMIT ?",
             (padrao, padrao, padrao, limite),
         ).fetchall()
-        return [dict(r) for r in linhas]
+        achadas = [dict(r) for r in linhas]
+        palavras = [p for p in termo.split() if len(p) >= 3]
+        if len(achadas) >= limite or len(palavras) < 2:
+            return achadas
+        filtro = " OR ".join(f"({_NOMES_DA_PERSONAGEM})" for _ in palavras)
+        params = [f"%{p}%" for p in palavras for _ in range(3)]
+        candidatas = conn.execute(f"SELECT * FROM colecao_personagens WHERE ativo = 1 AND ({filtro})", params).fetchall()
+    ids = {p["id"] for p in achadas}
+    parecidas = [(nota, p) for p in map(dict, candidatas) if p["id"] not in ids
+                 and (nota := _parecida_com(termo, p)) >= _SIMILARIDADE_MINIMA_BUSCA]
+    parecidas.sort(key=lambda par: (par[0], par[1]["popularidade"] or 0), reverse=True)
+    return achadas + [p for _nota, p in parecidas[:limite - len(achadas)]]
 
 
 def personagens_por_popularidade(limite, permitir_nsfw):
@@ -293,8 +321,9 @@ def personagens_livres_por_raridade_e_nome(guild_id, raridade, permitir_nsfw, no
     por raridade, impossível de achar uma personagem ESPECÍFICA numa
     raridade com milhares de livres. Ordenado por popularidade DESC
     (mesmo critério de todo dropdown que lista personagem)."""
-    filtros = ["p.ativo = 1", "p.raridade = ?", "LOWER(p.nome) LIKE LOWER(?)"]
-    params = [raridade, f"%{nome}%"]
+    filtros = ["p.ativo = 1", "p.raridade = ?",
+               "(LOWER(p.nome) LIKE LOWER(?) OR LOWER(p.nome_original) LIKE LOWER(?) OR LOWER(p.nome_romanizado) LIKE LOWER(?))"]
+    params = [raridade, f"%{nome}%", f"%{nome}%", f"%{nome}%"]
     if not permitir_nsfw:
         filtros.append("p.nsfw = 0")
     filtros.append("p.id NOT IN (SELECT personagem_id FROM colecao_propriedade WHERE guild_id = ?)")
