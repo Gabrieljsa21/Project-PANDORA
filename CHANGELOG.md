@@ -7,6 +7,12 @@ Histórico de alto nível do que muda no PANDORA, por versão. Ver
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-08
+
+### Corrigido (2026-12-08, arquivos do banco)
+
+- **Os arquivos auxiliares do banco em modo WAL (`data/pandora.db-wal` e `-shm`) não aparecem mais como não rastreados.** O `.gitignore` cobria só `data/*.db`, então um `git add -A` com o bot rodando podia commitar o WAL do banco real. Pedido do usuário: **"pode corrigir"**.
+
 ## [0.5.0] - 2026-12-08
 
 ### Adicionado

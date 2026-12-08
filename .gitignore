@@ -15,6 +15,9 @@ dist/
 
 # Banco de dados real em runtime
 data/*.db
+# Arquivos auxiliares do modo WAL do SQLite (existem enquanto o bot roda)
+data/*.db-wal
+data/*.db-shm*
 
 # Cache do catálogo externo get_waifu (~94MB, baixado/atualizado sozinho
 # pelo sincronizador semanal - ver pandora/importar_get_waifu.py)
