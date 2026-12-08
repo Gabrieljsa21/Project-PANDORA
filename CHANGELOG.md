@@ -7,6 +7,22 @@ Histórico de alto nível do que muda no PANDORA, por versão. Ver
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+### Adicionado
+
+- **Os comandos do Colecionador moram aqui:** `pandora/comandos.py`
+  (`registrar(tree)`) traz `/pandora`, `/wa`, `/loja`, `/pandora_admin` e
+  afins, que antes ficavam em `eris/comandos_pandora.py`. Mudar um comando
+  não pede mais PR no ERIS. Requer o ERIS 0.13.4.
+
+### Corrigido
+
+- **`/loja garantir`** cobra com o desconto de Progressão e débito atômico
+  (`db.comprar_garantia`); antes cobrava o preço cheio.
+- **`/loja ver`** mostra o preço com o desconto da conta, o mesmo que o
+  `/loja comprar` cobra.
+
 ## [0.4.0] - 2026-12-08
 
 Leva pedida depois do levantamento de pendências: **"Tudo. pendencias e sugestoes"**.

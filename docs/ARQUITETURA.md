@@ -70,11 +70,17 @@ dependencies = [..., "pandora"]
 pandora = { path = "../Project-PANDORA", editable = true }
 ```
 
-`eris/bot.py` importa `from pandora import auto_colecionador, consulta,
-economia, gacha, paineis, sincronizador` e `from pandora import db as
-colecao_db` (ALIAS de propósito - `eris.db` continua existindo pro núcleo
-do bot, então `_registrar_slash_colecao` usa `colecao_db.*` pra tudo do
-Colecionador, nunca confundindo os dois bancos SQLite distintos).
+`eris/bot.py` carrega em tempo de execução os módulos que rodam sozinhos
+(`auto_colecionador`, `gacha`, `paineis`, `sincronizador`, `worldboss`) e,
+no papel "principal", chama `pandora.comandos.registrar(tree)`.
+
+Os slash commands do Colecionador (`/pandora`, `/wa`, `/loja`,
+`/pandora_admin` e afins) moram em `pandora/comandos.py` desde a 0.5.0
+(2026-12-08). Antes ficavam no ERIS (`eris/comandos_pandora.py`), e toda
+mudança de regra pedia PR nos dois repositórios: a 0.4.0 criou
+`db.comprar_garantia` e o `/loja garantir` do ERIS continuou cobrando o
+preço cheio. Dentro do módulo, `from pandora import db as colecao_db`
+(alias de propósito: o ERIS tem o próprio `eris.db`).
 
 ## Migração de dado (2026-08-29, rodada 1x em produção)
 
