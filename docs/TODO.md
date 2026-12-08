@@ -3,39 +3,7 @@
 Só pendências. O histórico do que cada item implementou está no
 `CHANGELOG.md` e em `docs/ARQUITETURA.md`.
 
-## Decisões do usuário
-
-### `andar_atual_torre` inflado (2026-09-06)
-
-**Prioridade:** Alta | **Complexidade:** Baixa (manter) / Média (migrar)
-
-Com o Power corrigido, o andar honesto da conta testada é cerca de 104,
-mas `andar_atual_torre` segue em 398 (acumulado na época dos bugs de CP;
-a Torre nunca reduz andar). Opções: (1) manter, e a conta só volta a
-avançar quando o Power alcançar; (2) script que recalcula o andar de
-todas as contas pelo Power real. A (1) é o comportamento de hoje.
-
-### Duas personagens fora do catálogo (2026-09-06)
-
-**Prioridade:** Baixa | **Complexidade:** Baixa
-
-Gwendolyn Stacy (Spider-Gwen) e Shia Haulia não aparecem no catálogo com
-nenhuma grafia. Decidir se vale adicionar à mão.
-
 ## Tarefas
-
-### Desconto de Nível de Progressão nos outros custos (2026-09-06)
-
-**Prioridade:** Baixa | **Complexidade:** Média
-
-Hoje o desconto (`db.desconto_por_nivel_progressao`) vale só em
-Treinamento Global e Potencial da Coleção. Falta: Loja (Comprar,
-Garantir raridade, Upgrade de Rolls/Claims, `itens.custo_total_item`) e
-Upar Nível/Afinidade, individual e em massa
-(`torre.investir_nivel_em_massa`/`investir_afinidade_em_massa`). As
-funções de custo são puras e rodam em loop na coleção inteira: calcular
-o desconto uma vez fora do loop, nunca por personagem (N+1 de consulta
-já causou "GAIA não respondeu a tempo").
 
 ### Ver ao vivo o que só foi testado por script (2026-08-29 a 2026-11-10)
 
@@ -69,6 +37,11 @@ vira tarefa própria.
 - **Auto-coleta por usuário:** rola no :50/:55 gastando a cota real, e
   nada acontece se a pessoa já rolou antes.
 - **World Boss:** XP da vitória em "📈 Progressão", imagem da 5★.
+- **Desconto de Progressão (0.4.0):** preço com desconto igual ao cobrado em
+  Comprar, Garantir, itens, Upgrade de rolls/claims, Upar Nível/Afinidade
+  e Comprar Tudo da série.
+- **Busca (0.4.0):** `/personagem Shia Haulia` e a busca da Loja pelo nome
+  original.
 
 ## Roadmap
 

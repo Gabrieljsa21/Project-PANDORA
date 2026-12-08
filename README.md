@@ -76,7 +76,7 @@ O script só lê o banco de origem e pode ser executado mais de uma vez.
 
 ## Logs
 
-O PANDORA é uma biblioteca e não grava arquivo de log próprio. As mensagens saem pelo logger `pandora` no stdout, que o ERIS redireciona para o log dele. O nível padrão é INFO; `PANDORA_LOG_NIVEL=DEBUG` liga os rastros detalhados de Séries Favoritas e Batalha. Enquanto o código não migrar para `%LOCALAPPDATA%\Ecossistema\PANDORA\Logs\`, o destino do arquivo é o do ERIS.
+O PANDORA é uma biblioteca e não grava arquivo de log próprio. As mensagens saem pelo logger `pandora` no stdout, que o ERIS redireciona para o log dele. O nível padrão é INFO; `PANDORA_LOG_NIVEL=DEBUG` liga os rastros detalhados de Séries Favoritas e Batalha. O PANDORA não copia o componente `log` da GAIA de propósito: biblioteca não configura log, quem configura é o ponto de entrada. O arquivo, portanto, é o do ERIS (`%LOCALAPPDATA%\Ecossistema\ERIS\Logs\`), com as linhas marcadas `[PANDORA]`.
 
 ## Documentação
 

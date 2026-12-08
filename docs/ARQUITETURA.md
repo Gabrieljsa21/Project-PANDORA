@@ -2568,6 +2568,48 @@ sempre. Como o valor não depende do nível, os laços de subir nível
 (`creditar_xp_progressao`, XP da Torre em `db/combate.py`) calculam uma vez e
 usam `divmod`, em vez de duas consultas à Cidade por nível.
 
+## Desconto de Progressão em todo gasto, envio tolerante e busca aproximada (2026-12-08, 0.4.0)
+
+**Desconto.** `db.desconto_da_conta(guild, user)` lê o Nível de Progressão
+numa consulta e `db.aplicar_desconto(custo, desconto)` arredonda com piso de
+1. As funções de custo puras ganharam `desconto=0.0`
+(`custo_total_ate_nivel`, `custo_total_ate_afinidade`,
+`custo_total_upgrade_rolls_ate`/`_claims_ate`, `preco_loja`,
+`preco_garantia`); as que cobram (`comprar_*`, `subir_*_ate`,
+`itens.custo_total_item`) leem o desconto sozinhas quando ninguém passa.
+`subir_nivel_ate`/`subir_afinidade_ate` e `custo_total_item` aceitam o valor
+já lido, e o Investir em Massa o lê uma vez para a coleção inteira (teste
+`testar_investir_em_massa_le_o_desconto_uma_vez`). Os painéis calculam o
+desconto uma vez fora do dropdown, para o preço mostrado bater com o
+cobrado. "Garantir raridade" virou `db.comprar_garantia` (débito atômico e
+garantia juntos), no lugar do débito montado dentro do painel.
+
+**Envio tolerante.** `ui_base.enviar_sem_falhar(coro, contexto)` aguarda uma
+edição ou envio ao Discord fora de interação e transforma falha de rede em
+WARNING. Motivo: `aiohttp.ClientOSError` (WinError 121) não herda de
+`discord.HTTPException`; em 06/12 ele escapou do `on_timeout` do claim
+múltiplo ("Task exception was never retrieved") e, na auto-coleta, abortou o
+laço depois dos claims já feitos, sem marcar os botões nem anunciar as
+personagens seguintes. Usado no `on_timeout`, em
+`marcar_reivindicada_externamente` e nos anúncios da auto-coleta. Dentro de
+callbacks o `on_error` da `ViewPandora` continua cuidando.
+
+**Busca.** `buscar_personagens` procura no nome exibido, original e
+romanizado; se o trecho exato não enche o limite e o termo tem duas ou mais
+palavras, busca candidatas com alguma das palavras e fica com as de
+similaridade `difflib` de 0,75 ou mais. A busca da Loja por nome passou a
+olhar também o nome original e o romanizado. As duas personagens dadas como
+fora do catálogo estavam lá com outra grafia ("Gwendylon Stacy", nome
+original "Gwen Stacy"; "Shia Hauria"), por isso não houve cadastro.
+
+**Torre.** O `andar_atual_torre` inflado (398 contra cerca de 104 em
+setembro) não pede mais correção: a única conta com progresso está no andar
+529 e o Power dela sustenta até o 576 (ensaio de 2026-12-08). Nada foi
+gravado.
+
+**Log.** O PANDORA não copia o componente `log` da GAIA: é biblioteca, e
+quem configura log é o ponto de entrada (ERIS).
+
 ## Pendências
 
 - UI (`paineis.py`/`consulta.py`/`economia.py`) continua misturada com

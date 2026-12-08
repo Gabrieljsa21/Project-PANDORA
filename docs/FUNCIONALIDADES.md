@@ -151,8 +151,9 @@ Aberta pelo botão **🛒 Loja** do hub.
   de texto (Modal) pra digitar parte do nome (pode deixar em branco pra ver
   uma amostra); (3) dropdown com até 25 personagens daquela raridade mais
   parecidas com o nome digitado, ainda livres no servidor, pra escolher a
-  exata e comprar. Preços: 1⭐ 250, 2⭐ 500, 3⭐ 1.000, 4⭐ 2.500, 5⭐ 5.000
-  WiShards.
+  exata e comprar. A busca também olha o nome original e o romanizado.
+  Preços: 1⭐ 250, 2⭐ 500, 3⭐ 1.000, 4⭐ 2.500, 5⭐ 5.000 WiShards, antes do
+  desconto de Progressão (todo preço mostrado na Loja já vem com ele).
 - **🎯 Garantir raridade**: paga pra garantir que o próximo roll saia numa
   raridade mínima escolhida (3⭐, 4⭐ ou 5⭐), mas a personagem em si continua
   sendo sorteada aleatoriamente. Custa sempre metade do preço de "Comprar"
@@ -413,7 +414,10 @@ atual. Rodapé sempre mostra "posição atual/total" (ex.: "43/1200").
 - **🔄 Atualizar**: recarrega os dados do card.
 
 **Comandos relacionados**:
-- **`/personagem <nome>`**: busca por nome em todo o catálogo do jogo.
+- **`/personagem <nome>`**: busca por nome em todo o catálogo do jogo,
+  pelo nome exibido, original ou romanizado. Se o trecho exato não acha
+  nada, aceita grafia aproximada ("Shia Haulia" acha "Shia Hauria",
+  "Gwendolyn Stacy" acha "Gwendylon Stacy").
 - **`/populares <quantidade>`**: lista as mais populares do catálogo
   (padrão 50, até 200), com posição no ranking geral e curtidas.
 - **`/carteira [membro]`**: saldo de WiShards (próprio ou de outra pessoa).
@@ -647,9 +651,10 @@ Em camadas, nessa ordem:
 4. **Bônus de Progressão Global da conta**: fixo + percentual, por cima do
    resultado acima (cresce com o progresso da CONTA, não da personagem).
    O Nível de Progressão também influencia, com efeito mais discreto e
-   sempre com teto, **3 outros sistemas** fora do CP (2026-09-06): um
-   desconto pequeno no custo de Treinamento Global/Potencial da Coleção
-   (até 25% no teto), um empurrão pequeno na chance de drop raro do World
+   sempre com teto, **3 outros sistemas** fora do CP: um desconto pequeno
+   (até 25% no teto) em todo gasto da Loja (Comprar, Garantir raridade,
+   itens, Upgrade de rolls/claims, Treinamento e Maestria da Coleção) e em
+   Upar Nível/Afinidade, individual e em massa; um empurrão pequeno na chance de drop raro do World
    Boss (até +5 pontos percentuais no teto) e um empurrão pequeno nas
    odds de 4⭐/5⭐ de qualquer roll (até 3x a chance base no teto).
 5. **Bônus por Classe**: a cada N personagens da mesma classe possuídas,
