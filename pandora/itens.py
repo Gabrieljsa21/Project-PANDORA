@@ -190,13 +190,17 @@ def custo_total_item(guild_id, user_id, item, quantidade, desconto=None):
 
 
 @db.serializar_por_jogador
-def comprar_item(guild_id, user_id, item, quantidade=1):
+def comprar_item(guild_id, user_id, item, quantidade=1, custo_exibido=None):
     """Seção 14 - itens de `ITENS_LOJA` (Roll/Claim Permanente SAÍRAM
     daqui, 2026-09-03 - ver comentário em `ITENS_LOJA`), WiShards como
-    moeda, preço escalando por unidade já comprada (`custo_total_item`)."""
+    moeda, preço escalando por unidade já comprada (`custo_total_item`).
+    `custo_exibido` é o preço que o jogador confirmou: se outra compra feita
+    enquanto isso encareceu a unidade, nada é cobrado."""
     if item not in ITENS_LOJA:
         return False, "Item não disponível pra compra na Loja."
     custo_total = custo_total_item(guild_id, user_id, item, quantidade)
+    if custo_exibido is not None and custo_total > custo_exibido:
+        return False, f"O preço subiu para {db.fmt_numero(custo_total)} WiShards desde que você abriu a tela. Nada foi cobrado; escolha de novo."
     if db.debitar_wishards(guild_id, user_id, custo_total, "loja_item", item) is None:
         return False, f"Custa {db.fmt_numero(custo_total)} WiShards e você não tem o suficiente."
     db.adicionar_item(guild_id, user_id, item, quantidade)
@@ -232,7 +236,16 @@ def usar_chave_da_torre(guild_id, user_id):
     return True, "🗝️ Chave da Torre ativada - sua PRÓXIMA tentativa de andar ignora a restrição de categoria."
 
 
-def usar_upgrade_construcao(guild_id, user_id, area, quantidade=1):
+def _mudou_de_nivel(area, nivel_atual, nivel_partida):
+    """Aviso de painel desatualizado: a área já não está no nível a partir
+    do qual o preço foi mostrado. `None` quando está tudo igual."""
+    if nivel_partida is None or nivel_partida == nivel_atual:
+        return None
+    return f"{area} já está no Nível {nivel_atual}, diferente do que a tela mostrava. Nada foi gasto; escolha de novo."
+
+
+@db.serializar_por_jogador
+def usar_upgrade_construcao(guild_id, user_id, area, quantidade=1, nivel_partida=None):
     """Seção 10 - jogador escolhe ONDE aplicar, agora em LOTE (2026-09-03,
     pedido do usuário: "alguns pode permitir usar varios por vez, como o
     upgrade de construção, q upo a msm construção varios lv por vez").
@@ -249,6 +262,9 @@ def usar_upgrade_construcao(guild_id, user_id, area, quantidade=1):
     if area not in AREAS_CONSTRUCAO:
         return False, "Área inválida."
     nivel_atual = db.nivel_construcao(guild_id, user_id, area)
+    aviso = _mudou_de_nivel(area, nivel_atual, nivel_partida)
+    if aviso:
+        return False, aviso
     teto = db.teto_atual_construcao(guild_id, user_id)
     if nivel_atual >= teto:
         return False, f"{area} já está no teto atual (Nível {teto}) - suba as outras áreas até lá pro teto aumentar."
@@ -284,7 +300,7 @@ def custo_total_construcao(nivel_atual, quantidade):
 
 
 @db.serializar_por_jogador
-def upar_construcao(guild_id, user_id, area, quantidade=1):
+def upar_construcao(guild_id, user_id, area, quantidade=1, nivel_partida=None):
     """Sobe o Nível de Construção de `area` pagando WiShards DIRETO,
     sem item/Loja no meio (2026-09-07, pedido do usuário: "Vamos tirar
     esse item da loja e permitir o jogador upar diretamente a
@@ -296,6 +312,9 @@ def upar_construcao(guild_id, user_id, area, quantidade=1):
     if area not in AREAS_CONSTRUCAO:
         return False, "Área inválida."
     nivel_atual = db.nivel_construcao(guild_id, user_id, area)
+    aviso = _mudou_de_nivel(area, nivel_atual, nivel_partida)
+    if aviso:
+        return False, aviso
     teto = db.teto_atual_construcao(guild_id, user_id)
     if nivel_atual >= teto:
         return False, f"{area} já está no teto atual (Nível {teto}) - suba as outras áreas até lá pro teto aumentar."

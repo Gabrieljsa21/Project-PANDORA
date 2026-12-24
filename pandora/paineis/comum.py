@@ -49,6 +49,7 @@ class _ViewConfirmarComprarTudo(ViewPandora):
         self.serie = serie
         self._personagens_livres = personagens_livres
         self._view_serie = view_serie
+        self._respondida = False
 
     async def _somente_autor(self, interaction: discord.Interaction):
         if str(interaction.user.id) != self.autor_id:
@@ -60,13 +61,20 @@ class _ViewConfirmarComprarTudo(ViewPandora):
     async def confirmar(self, interaction: discord.Interaction, botao: discord.ui.Button):
         if not await self._somente_autor(interaction):
             return
+        if self._respondida:
+            await interaction.response.defer()
+            return
+        self._respondida = True
         await interaction.response.defer(ephemeral=True)
         compradas, falhas, sem_classe, gasto_total = [], [], [], 0
         for personagem in self._personagens_livres:
+            # Desconto lido antes de cada compra: comprar dá XP e pode subir o
+            # nível da conta no meio da lista. É o mesmo preço que o banco cobra.
+            desconto = await asyncio.to_thread(db.desconto_da_conta, self.guild_id, self.autor_id)
             ok, mensagem, tem_classe = await gacha.comprar_com_revelacao(self.guild_id, personagem["id"], interaction.user)
             if ok:
                 compradas.append(personagem["nome"])
-                gasto_total += db.PRECOS_LOJA[personagem["raridade"]]
+                gasto_total += db.preco_loja(personagem["raridade"], desconto)
                 if not tem_classe:
                     sem_classe.append(personagem["nome"])
             else:
@@ -275,19 +283,33 @@ class _ViewConfirmar(ViewPandora):
     `ao_cancelar` (opcional) roda no "Não" em vez do padrão (apagar a
     mensagem) - usado quando cancelar deve VOLTAR pra uma tela anterior
     (2026-08-30, ex.: Divorciar dentro do card "🔍 Personagem" - cancelar
-    não pode apagar o card, tem que voltar pra ele)."""
+    não pode apagar o card, tem que voltar pra ele).
+
+    Vale por UM clique: enquanto a ação roda, os botões continuam na tela,
+    e um segundo clique repetiria a compra ou a subida de nível."""
 
     def __init__(self, ao_confirmar, ao_cancelar=None):
         super().__init__(timeout=300)
         self._ao_confirmar = ao_confirmar
         self._ao_cancelar = ao_cancelar
+        self._respondida = False
+
+    async def _primeira_resposta(self, interaction: discord.Interaction):
+        if self._respondida:
+            await interaction.response.defer()
+            return False
+        self._respondida = True
+        return True
 
     @discord.ui.button(label="Sim, confirmar", style=discord.ButtonStyle.danger)
     async def sim(self, interaction: discord.Interaction, botao: discord.ui.Button):
-        await self._ao_confirmar(interaction)
+        if await self._primeira_resposta(interaction):
+            await self._ao_confirmar(interaction)
 
     @discord.ui.button(label="Cancelar", style=discord.ButtonStyle.secondary)
     async def nao(self, interaction: discord.Interaction, botao: discord.ui.Button):
+        if not await self._primeira_resposta(interaction):
+            return
         if self._ao_cancelar:
             await self._ao_cancelar(interaction)
         else:
@@ -362,6 +384,7 @@ class _ViewEscolherAlvo(ViewPandora):
         self._ao_confirmar = ao_confirmar
         self._ao_cancelar = ao_cancelar
         self._valor_atual = valor_atual
+        self.custo_exibido = None  # preço da tela de confirmação, pra quem confirma poder conferir
         rotulo_opcao_fn = rotulo_opcao_fn or (lambda alvo: f"{rotulo} {alvo}")
         options = [
             discord.SelectOption(
@@ -390,7 +413,7 @@ class _ViewEscolherAlvo(ViewPandora):
 
     async def _selecionou(self, interaction: discord.Interaction):
         alvo = int(interaction.data["values"][0])
-        custo = self._custo_total_fn(alvo)
+        custo = self.custo_exibido = self._custo_total_fn(alvo)
         degraus = alvo - self._valor_atual
 
         async def _confirmar(interacao_confirmacao):

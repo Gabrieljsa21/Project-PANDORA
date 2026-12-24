@@ -307,14 +307,16 @@ def metricas_colecionador(guild_id, user_id):
             "GROUP BY p.serie",
             (guild_id, user_id),
         ).fetchall()
-        series_completas = 0
-        for linha_serie in series_possuidas:
-            total_da_serie = conn.execute(
-                "SELECT COUNT(*) AS n FROM colecao_personagens WHERE serie = ? AND ativo = 1",
-                (linha_serie["serie"],),
-            ).fetchone()["n"]
-            if total_da_serie > 0 and linha_serie["n"] >= total_da_serie:
-                series_completas += 1
+        # Total de todas as séries numa leitura só: `serie` não tem índice, e
+        # uma consulta por série possuída levava dezenas de segundos.
+        total_por_serie = {
+            linha["serie"]: linha["n"] for linha in conn.execute(
+                "SELECT serie, COUNT(*) AS n FROM colecao_personagens WHERE ativo = 1 GROUP BY serie",
+            )
+        }
+        series_completas = sum(
+            1 for linha in series_possuidas if 0 < total_por_serie.get(linha["serie"], 0) <= linha["n"]
+        )
 
         valor_colecao = conn.execute(
             "SELECT COALESCE(SUM(p.raridade * 20), 0) AS soma FROM colecao_propriedade c "

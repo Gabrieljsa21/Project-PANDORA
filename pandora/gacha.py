@@ -32,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 import discord
 
 from pandora import db, gaia_webhook
-from pandora.ui_base import ViewPandora, enviar_sem_falhar
+from pandora.ui_base import ERROS_DE_REDE, ViewPandora, enviar_sem_falhar
 
 # 🔥 Cards individuais com reação pra reivindicar, estilo Mudae (2026-08-29,
 # pedido do usuário: "quero que cada personagem seja enviada em uma
@@ -728,7 +728,7 @@ async def enviar_cards_individuais(canal, guild_id, resultados, indice_inicial=0
             embed.set_footer(text=f"{rodape_atual} · Roll {posicao_global}/{total_ciclo}".strip(" ·"))
         try:
             mensagem = await canal.send(embed=embed)
-        except discord.HTTPException:
+        except ERROS_DE_REDE:
             continue
         if resultado.get("resultado_tipo", "livre") != "livre":
             continue
@@ -791,11 +791,11 @@ async def enviar_resultados_em_lotes(canal, guild_id, resultados, total_ciclo, e
         conteudo = "👇 Ou reivindique por aqui:"
         try:
             if primeiro_lote and enviar_primeira_mensagem is not None:
+                primeiro_lote = False  # antes do envio: se falhar, os próximos lotes vão direto pelo canal
                 mensagem = await enviar_primeira_mensagem(conteudo, view)
-                primeiro_lote = False
             else:
                 mensagem = await canal.send(conteudo, view=view)
-        except discord.HTTPException:
+        except ERROS_DE_REDE:
             continue
         view.mensagem = mensagem
         lotes_enviados.append((view, lote))
@@ -839,7 +839,7 @@ async def enviar_resultados(interaction, resultados):
     if redireciona:
         try:
             await interaction.delete_original_response()
-        except discord.HTTPException:
+        except ERROS_DE_REDE:
             pass
 
 
@@ -882,7 +882,7 @@ async def processar_reacao_claim(client, payload):
     if membro is None:
         try:
             membro = await guild.fetch_member(payload.user_id)
-        except discord.HTTPException:
+        except ERROS_DE_REDE:
             return
     if membro.bot:
         return
@@ -893,7 +893,7 @@ async def processar_reacao_claim(client, payload):
         if canal is not None:
             try:
                 await canal.send(f"{membro.mention} {erro}", delete_after=10)
-            except discord.HTTPException:
+            except ERROS_DE_REDE:
                 pass
         return
 
@@ -913,7 +913,7 @@ async def processar_reacao_claim(client, payload):
     if canal is not None:
         try:
             await canal.send(embed=embed)
-        except discord.HTTPException:
+        except ERROS_DE_REDE:
             pass
 
 
@@ -991,7 +991,7 @@ class ViewClaimMultiplo(ViewPandora):
 
         try:
             await interaction.followup.send(embed=embed)
-        except discord.HTTPException:
+        except ERROS_DE_REDE:
             pass
 
     async def marcar_reivindicada_externamente(self, indice, rotulo):
@@ -1139,5 +1139,5 @@ class ViewClaimPendentes(ViewPandora):
         await asyncio.to_thread(db.remover_card_pendente, message_id)
         try:
             await interaction.followup.send(embed=embed)
-        except discord.HTTPException:
+        except ERROS_DE_REDE:
             pass

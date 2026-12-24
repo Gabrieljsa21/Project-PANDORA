@@ -265,7 +265,7 @@ def _fluxo_comprar_item_view(guild_id, autor_id, chave):
         desconto = db.desconto_da_conta(guild_id, interaction.user.id)
 
         async def _confirmar(interacao_confirmacao, quantidade):
-            ok, mensagem = itens.comprar_item(guild_id, interacao_confirmacao.user.id, chave, quantidade)
+            ok, mensagem = itens.comprar_item(guild_id, interacao_confirmacao.user.id, chave, quantidade, custo_exibido=view.custo_exibido)
             await interacao_confirmacao.response.edit_message(content=mensagem, view=None)
 
         async def _cancelar(interacao_cancelamento):
@@ -315,7 +315,7 @@ def _fluxo_usar_upgrade_construcao(guild_id, autor_id):
 
             async def _confirmar(interacao_confirmacao, alvo):
                 ok, mensagem = itens.usar_upgrade_construcao(
-                    guild_id, interacao_confirmacao.user.id, area, alvo - nivel_atual,
+                    guild_id, interacao_confirmacao.user.id, area, alvo - nivel_atual, nivel_partida=nivel_atual,
                 )
                 if ok:
                     # 🔥 Achado ao implementar "Upar Construção" (2026-09-07) -
@@ -381,7 +381,7 @@ def _fluxo_upar_construcao_direto(guild_id, autor_id):
 
             async def _confirmar(interacao_confirmacao, alvo):
                 ok, mensagem = itens.upar_construcao(
-                    guild_id, interacao_confirmacao.user.id, area, alvo - nivel_atual,
+                    guild_id, interacao_confirmacao.user.id, area, alvo - nivel_atual, nivel_partida=nivel_atual,
                 )
                 if ok:
                     await asyncio.to_thread(cidade.atualizar_snapshot_bonus, guild_id, interacao_confirmacao.user.id)

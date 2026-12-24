@@ -309,6 +309,7 @@ class ViewWishlistHub(ViewPandora):
             self._botao_comprar.label = "Já é sua"
             nivel_atual = db.nivel_personagem(self.guild_id, self.autor_id, personagem["id"])
             custo = db.custo_proximo_nivel(personagem["raridade"], nivel_atual)
+            desconto = db.desconto_da_conta(self.guild_id, self.autor_id)
             power, _nivel_ignorado, categoria = torre.power_personagem(personagem, self.guild_id, self.autor_id)
             embed.add_field(name="Status", value="✅ Já é sua", inline=True)
             embed.add_field(name="CP", value=f"{torre.icone_categoria(categoria)} {_fmt_numero(power)}", inline=True)
@@ -316,7 +317,7 @@ class ViewWishlistHub(ViewPandora):
                 embed.add_field(name="Nível", value=f"{nivel_atual} (máximo)", inline=True)
                 self.upar.disabled = True
             else:
-                embed.add_field(name="Nível", value=f"{nivel_atual} (próximo: {_fmt_numero(custo)} WiShards)", inline=True)
+                embed.add_field(name="Nível", value=f"{nivel_atual} (próximo: {_fmt_numero(db.aplicar_desconto(custo, desconto))} WiShards)", inline=True)
                 self.upar.disabled = False
             afinidade_atual = db.afinidade(self.guild_id, self.autor_id, personagem["id"])
             custo_afinidade = db.custo_proximo_afinidade(afinidade_atual)
@@ -324,7 +325,7 @@ class ViewWishlistHub(ViewPandora):
                 embed.add_field(name="Afinidade", value=f"{afinidade_atual} (máxima)", inline=True)
                 self.upar_afinidade.disabled = True
             else:
-                embed.add_field(name="Afinidade", value=f"{afinidade_atual} (próximo: {_fmt_numero(custo_afinidade)} Soulstone)", inline=True)
+                embed.add_field(name="Afinidade", value=f"{afinidade_atual} (próximo: {_fmt_numero(db.aplicar_desconto(custo_afinidade, desconto))} Soulstone)", inline=True)
                 self.upar_afinidade.disabled = False
             andares_vencidos = db.andares_vencidos_personagem(self.guild_id, self.autor_id, personagem["id"])
             if andares_vencidos:

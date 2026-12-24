@@ -12,6 +12,7 @@ from pandora import itens, worldboss
 pytestmark = pytest.mark.usefixtures("xp_curva_fixa")
 
 GUILD, JOGADOR, OUTRO = 1, 2, 3
+_cp_recomendado_real = worldboss.cp_recomendado
 _proximo_fonte_id = iter(range(1, 100_000))
 
 
@@ -19,7 +20,7 @@ _proximo_fonte_id = iter(range(1, 100_000))
 def _ambiente(banco, monkeypatch):
     monkeypatch.setattr(banco.combate, "_popularidade_maxima_cache", None)
     # Busca binária do CP recomendado simula centenas de combates; aqui não importa.
-    monkeypatch.setattr(worldboss, "cp_recomendado", lambda boss_tipo, dificuldade: 1000)
+    monkeypatch.setattr(worldboss, "cp_recomendado", lambda boss_tipo, dificuldade, config: 1000)
     monkeypatch.setattr(itens, "sortear_drop_raro", lambda bonus_percentual=0.0: None)
 
 
@@ -66,6 +67,67 @@ def testar_chamado_forca_o_boss_uma_vez_so(banco, monkeypatch):
     segundo = banco.worldboss_evento_por_id(worldboss.iniciar_evento(GUILD, 55))
     assert primeiro["boss_tipo"] == "hidra"
     assert segundo["boss_tipo"] == "dragao_anciao"
+
+
+def _com_simulacao_de_verdade(monkeypatch):
+    monkeypatch.setattr(worldboss, "cp_recomendado", _cp_recomendado_real)
+
+
+def _conteudo_do_banco(banco):
+    with banco.conexao() as conn:
+        return list(conn.iterdump())
+
+
+@pytest.mark.parametrize("boss_tipo", worldboss.CATALOGO_BOSSES)
+def testar_boss_nasce_com_a_simulacao_de_verdade(banco, monkeypatch, boss_tipo):
+    """Regressão: a simulação lia `guild_id` de um evento sintético que não
+    tem servidor, e nenhum World Boss nasceu entre setembro e dezembro."""
+    _com_simulacao_de_verdade(monkeypatch)
+    monkeypatch.setattr(worldboss.random, "choice", lambda seq: "dificil" if "dificil" in seq else list(seq)[0])
+    banco.definir_worldboss_forcado(GUILD, boss_tipo)
+    evento = banco.worldboss_evento_por_id(worldboss.iniciar_evento(GUILD, 55))
+    assert (evento["boss_tipo"], evento["status"]) == (boss_tipo, "inscricoes")
+    assert evento["cp_recomendado"] > 0
+
+
+def testar_simulacao_nao_abre_nem_altera_o_banco(banco, monkeypatch):
+    config = banco.obter_configuracao_colecao(GUILD)
+    antes = _conteudo_do_banco(banco)
+
+    def nao_pode(*_args, **_kwargs):
+        raise AssertionError("a simulação não pode tocar no banco")
+
+    with monkeypatch.context() as sem_banco:
+        sem_banco.setattr(banco.nucleo.sqlite3, "connect", nao_pode)
+        for boss_tipo in worldboss.CATALOGO_BOSSES:
+            _cp_recomendado_real(boss_tipo, "dificil", config)
+    assert _conteudo_do_banco(banco) == antes
+
+
+def testar_chamado_volta_se_o_boss_nao_nascer(banco, monkeypatch):
+    def falha(*_args):
+        raise RuntimeError("falha de teste")
+
+    monkeypatch.setattr(worldboss, "cp_recomendado", falha)
+    banco.definir_worldboss_forcado(GUILD, "hidra")
+    with pytest.raises(RuntimeError):
+        worldboss.iniciar_evento(GUILD, 55)
+    assert banco.consumir_worldboss_forcado(GUILD) == "hidra"
+
+
+def testar_scheduler_faz_o_boss_aparecer_mesmo_sem_conseguir_anunciar(banco, monkeypatch):
+    _com_simulacao_de_verdade(monkeypatch)
+
+    class CanalSemRede:
+        id = 55
+
+        async def send(self, **_campos):
+            raise OSError(121, "tempo limite do semáforo")
+
+    scheduler = object.__new__(worldboss.SchedulerWorldBoss)
+    guild = SimpleNamespace(id=GUILD, name="Servidor", system_channel=CanalSemRede())
+    asyncio.run(scheduler._spawnar_guild(guild))
+    assert banco.worldboss_evento_ativo(GUILD)["status"] == "inscricoes"
 
 
 # --------------------------------------------------------------------------
@@ -216,3 +278,24 @@ def testar_derrota_nao_paga_nada(banco, monkeypatch):
     _turno(evento_id)
     assert banco.worldboss_evento_por_id(evento_id)["status"] == "derrota"
     assert _saldos(banco, JOGADOR) == (0, 0)
+
+
+def testar_escolha_da_melhor_nao_abre_o_banco_por_personagem(banco, monkeypatch):
+    """Regressão: uma consulta por personagem levava mais de um minuto numa
+    coleção de 27 mil, e o clique para entrar no World Boss expirava."""
+    ids = [_personagem(banco, JOGADOR, "Guerreiro", "DPS", popularidade=100 + n) for n in range(5)]
+    _personagem(banco, JOGADOR, "Paladino", "Tank", popularidade=90_000)
+    aberturas = []
+    original = banco.nucleo.sqlite3.connect
+    monkeypatch.setattr(banco.nucleo.sqlite3, "connect", lambda *a, **k: aberturas.append(1) or original(*a, **k))
+
+    def escolher():
+        aberturas.clear()
+        personagem, categoria, _cp = worldboss.escolher_melhor_personagem(GUILD, JOGADOR, ["DPS"])
+        return personagem["id"], categoria, len(aberturas)
+
+    escolhida, categoria, antes = escolher()
+    assert (escolhida, categoria) == (ids[-1], "DPS")
+    for n in range(20):
+        _personagem(banco, JOGADOR, "Guerreiro", "DPS", popularidade=10 + n)
+    assert escolher() == (ids[-1], "DPS", antes)

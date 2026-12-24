@@ -256,12 +256,13 @@ class ViewConquistasHub(ViewPandora):
 
     @discord.ui.button(label="Atualizar", emoji="🔄", style=discord.ButtonStyle.secondary)
     async def atualizar(self, interaction: discord.Interaction, botao: discord.ui.Button):
+        await interaction.response.defer()
         novos = await asyncio.to_thread(conquistas.verificar_colecionador, self.guild_id, self.autor_id)
         embed = await asyncio.to_thread(self.formatar)
         if novos:
             nomes_novos = [conquistas.CATALOGO[c]["nome"] for c in novos]
             embed.add_field(name="🎉 Novas conquistas!", value="\n".join(nomes_novos), inline=False)
-        await interaction.response.edit_message(embed=embed, view=self)
+        await interaction.edit_original_response(embed=embed, view=self)
 
 
 _ORDEM_CATEGORIAS_BONUS = ("DPS", "Tank", "Support", "Sem categoria")
