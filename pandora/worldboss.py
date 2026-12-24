@@ -29,6 +29,7 @@ from discord.ext import tasks
 from pandora import auto_colecionador, conquistas, consulta, db, gacha, itens, torre
 from pandora.config import FUSO_BRASILIA  # 2026-09-03, movido pra config.py - compartilhado com a Recompensa Diária
 from pandora.registro import log
+from pandora.ui_base import ERROS_DE_REDE
 
 CATEGORIAS = ("DPS", "Tank", "Support")
 HORARIOS_APARICAO = (10, 14, 18, 22)  # Seção 2, horário de Brasília
@@ -158,10 +159,11 @@ def _arredondar_fechado(valor):
     return int(round(valor / 100.0) * 100)
 
 
-def _taxa_vitoria_simulada(boss_tipo, mult_dificuldade, cp, n):
+def _taxa_vitoria_simulada(boss_tipo, mult_dificuldade, cp, n, config):
     """Roda `n` combates sintéticos (motor real, `executar_turno`, sem
     tocar no banco) com esse CP-por-categoria contra o Boss/dificuldade
-    dados - devolve a fração de vitórias."""
+    dados - devolve a fração de vitórias. `config` é a do servidor (limite
+    de turnos), lida uma vez por quem chama."""
     dados = CATALOGO_BOSSES[boss_tipo]
     hp = dados["hp"] * mult_dificuldade
     atk = dados["atk"] * mult_dificuldade
@@ -178,7 +180,7 @@ def _taxa_vitoria_simulada(boss_tipo, mult_dificuldade, cp, n):
             "estado_mecanica": json.dumps(_estado_inicial_mecanica(boss_tipo, categoria_dominante="DPS")),
         }
         while True:
-            novo_estado, _linhas, terminou, resultado = executar_turno(evento)
+            novo_estado, _linhas, terminou, resultado = executar_turno(evento, config)
             novo_estado["estado_mecanica"] = json.dumps(novo_estado["estado_mecanica"])
             evento.update(novo_estado)
             if terminou:
@@ -196,7 +198,7 @@ def _taxa_vitoria_simulada(boss_tipo, mult_dificuldade, cp, n):
 META_VITORIA_CP_RECOMENDADO = 0.65
 
 
-def cp_recomendado(boss_tipo, dificuldade):
+def cp_recomendado(boss_tipo, dificuldade, config):
     """CP recomendado (por categoria) pra bater esse Boss NESSA dificuldade,
     achado por BUSCA BINÁRIA contra o motor de combate real (2026-09-02,
     correção do usuário: "se vc ta multiplicando em cima do personagem mais
@@ -213,7 +215,7 @@ def cp_recomendado(boss_tipo, dificuldade):
     mult = DIFICULDADES[dificuldade]["mult"]
     for _ in range(20):
         meio = (lo + hi) / 2
-        if _taxa_vitoria_simulada(boss_tipo, mult, meio, n=12) >= META_VITORIA_CP_RECOMENDADO:
+        if _taxa_vitoria_simulada(boss_tipo, mult, meio, 12, config) >= META_VITORIA_CP_RECOMENDADO:
             hi = meio
         else:
             lo = meio
@@ -265,15 +267,14 @@ def escolher_melhor_personagem(guild_id, user_id, categorias_permitidas):
     melhor_cp = -1.0
     melhor_categoria = None
     for personagem in colecao:
-        categoria = torre.categoria_personagem(personagem)
-        if categoria not in categorias_permitidas:
-            continue
         nivel = niveis.get(personagem["id"], 1)
-        cp, _nivel, _categoria = torre.power_personagem(
+        # A categoria sai do cache por classe: `torre.categoria_personagem`
+        # abre o banco a cada personagem (97 s numa coleção de 27 mil).
+        cp, _nivel, categoria = torre.power_personagem(
             personagem, guild_id, user_id, nivel=nivel, bonus_global=bonus_global, cache_bonus_classe=cache_classe,
             bonus_series=bonus_series, favoritas_ocupantes=favoritas_ocupantes,
         )
-        if cp > melhor_cp:
+        if categoria in categorias_permitidas and cp > melhor_cp:
             melhor, melhor_cp, melhor_categoria = personagem, cp, categoria
     if melhor is None:
         return None, None, None
@@ -291,19 +292,26 @@ def iniciar_evento(guild_id, canal_id):
     "não cria um evento adicional... determina qual Boss aparecerá em um
     dos horários normais") - só o TIPO é forçado, a dificuldade continua
     sorteada normalmente."""
-    boss_tipo = db.consumir_worldboss_forcado(guild_id) or random.choice(list(CATALOGO_BOSSES.keys()))
+    config = _config_worldboss(guild_id)
+    forcado = db.consumir_worldboss_forcado(guild_id)
+    boss_tipo = forcado or random.choice(list(CATALOGO_BOSSES.keys()))
     dificuldade = random.choice(list(DIFICULDADES.keys()))
     mult = DIFICULDADES[dificuldade]["mult"]
     dados = CATALOGO_BOSSES[boss_tipo]
     hp = dados["hp"] * mult
     atk = dados["atk"] * mult
     agora = datetime.now(timezone.utc)
-    inscricoes_fecham_em = (agora + timedelta(minutes=_config_worldboss(guild_id)["worldboss_inscricao_minutos"])).isoformat()
+    inscricoes_fecham_em = (agora + timedelta(minutes=config["worldboss_inscricao_minutos"])).isoformat()
     estado_mecanica = _estado_inicial_mecanica(boss_tipo)
-    return db.worldboss_criar_evento(
-        guild_id, canal_id, boss_tipo, hp, atk, estado_mecanica, inscricoes_fecham_em,
-        dificuldade=dificuldade, cp_recomendado=cp_recomendado(boss_tipo, dificuldade),
-    )
+    try:
+        return db.worldboss_criar_evento(
+            guild_id, canal_id, boss_tipo, hp, atk, estado_mecanica, inscricoes_fecham_em,
+            dificuldade=dificuldade, cp_recomendado=cp_recomendado(boss_tipo, dificuldade, config),
+        )
+    except Exception:
+        if forcado:
+            db.definir_worldboss_forcado(guild_id, forcado)  # o Chamado do jogador vale pro próximo horário
+        raise
 
 
 def alternar_categoria(evento_id, guild_id, user_id, categoria):
@@ -467,9 +475,9 @@ def fechar_inscricoes(evento_id):
     return True, None
 
 
-def _montar_resultado(guild_id, estado, boss_hp, boss_atk, time_hp, turno, linhas, resultado):
+def _montar_resultado(config, estado, boss_hp, boss_atk, time_hp, turno, linhas, resultado):
     terminou = resultado is not None
-    proximo_turno_em = None if terminou else (datetime.now(timezone.utc) + timedelta(seconds=_config_worldboss(guild_id)["worldboss_turno_segundos"])).isoformat()
+    proximo_turno_em = None if terminou else (datetime.now(timezone.utc) + timedelta(seconds=config["worldboss_turno_segundos"])).isoformat()
     novo_estado = {
         "turno_atual": turno, "boss_hp_atual": max(0.0, boss_hp), "boss_atk_atual": boss_atk,
         "time_hp_atual": max(0.0, time_hp), "estado_mecanica": estado, "proximo_turno_em": proximo_turno_em,
@@ -477,7 +485,7 @@ def _montar_resultado(guild_id, estado, boss_hp, boss_atk, time_hp, turno, linha
     return novo_estado, linhas, terminou, resultado
 
 
-def executar_turno(evento):
+def executar_turno(evento, config=None):
     """Executa 1 turno (Seção 18/19) - devolve (novo_estado, linhas_de_log,
     terminou, resultado) onde `resultado` em {"vitoria", "derrota",
     "expirado_por_turnos", None} (None enquanto o combate continua). Motor
@@ -487,7 +495,12 @@ def executar_turno(evento):
     10%/turno) e Renascimento (novo patamar por morte) - todo o resto
     (Adaptação-Tank/Barreira/Posturas-Ruína/Cabeça Vermelha/Caos) é um
     multiplicador TEMPORÁRIO só pra este turno (`atk_efetivo`), nunca
-    gravado de volta."""
+    gravado de volta.
+
+    `config` é a do servidor do evento; sem ela, é lida do banco. A
+    simulação do CP recomendado passa a dela, porque o evento sintético
+    não tem servidor e roda milhares de turnos."""
+    config = config or _config_worldboss(evento["guild_id"])
     tipo = evento["boss_tipo"]
     mecanica = CATALOGO_BOSSES[tipo]["mecanica"]
     estado = json.loads(evento["estado_mecanica"])
@@ -513,7 +526,7 @@ def executar_turno(evento):
         time_hp = max(0.0, time_hp - dano_ceifar)
         linhas.append(f"☠️ CEIFAR! O grupo perde {dano_ceifar:.0f} HP direto")
         if time_hp <= 0:
-            return _montar_resultado(evento["guild_id"], estado, boss_hp, boss_atk, time_hp, turno, linhas, "derrota")
+            return _montar_resultado(config, estado, boss_hp, boss_atk, time_hp, turno, linhas, "derrota")
 
     # --- Passo 2/3: time ataca, boss recebe dano ---
     dano = dano_base * random.uniform(1 - VARIACAO_TURNO, 1 + VARIACAO_TURNO)
@@ -554,7 +567,7 @@ def executar_turno(evento):
                 boss_atk = evento["boss_atk_base"] * 1.40
                 linhas.append(f"🔥 Segundo Renascimento! HP: {boss_hp:.0f} · ATK: {boss_atk:.0f}")
         else:
-            return _montar_resultado(evento["guild_id"], estado, 0.0, boss_atk, time_hp, turno, linhas, "vitoria")
+            return _montar_resultado(config, estado, 0.0, boss_atk, time_hp, turno, linhas, "vitoria")
 
     # --- Passo 4/5/6 (Seção 18): boss ataca, cura é calculada, e só ENTÃO o
     # HP do time muda por um dano líquido (dano causado pelo Boss - dano
@@ -610,7 +623,7 @@ def executar_turno(evento):
     time_hp = max(0.0, min(teto_hp, time_hp - dano_liquido))
 
     if time_hp <= 0:
-        return _montar_resultado(evento["guild_id"], estado, boss_hp, boss_atk, 0.0, turno, linhas, "derrota")
+        return _montar_resultado(config, estado, boss_hp, boss_atk, 0.0, turno, linhas, "derrota")
 
     # --- Passo 7: pós-turno (mudanças persistentes/periódicas) ---
     if mecanica == "enfurecer":
@@ -634,9 +647,9 @@ def executar_turno(evento):
             estado["roxa_viva"] = False
             linhas.append("💜 Cabeça Roxa destruída!")
 
-    if turno >= _config_worldboss(evento["guild_id"])["worldboss_limite_turnos"]:
-        return _montar_resultado(evento["guild_id"], estado, boss_hp, boss_atk, time_hp, turno, linhas, "expirado_por_turnos")
-    return _montar_resultado(evento["guild_id"], estado, boss_hp, boss_atk, time_hp, turno, linhas, None)
+    if turno >= config["worldboss_limite_turnos"]:
+        return _montar_resultado(config, estado, boss_hp, boss_atk, time_hp, turno, linhas, "expirado_por_turnos")
+    return _montar_resultado(config, estado, boss_hp, boss_atk, time_hp, turno, linhas, None)
 
 
 # ==========================================================================
@@ -780,15 +793,15 @@ class SchedulerWorldBoss:
         try:
             await self._checar_spawn()
         except Exception as e:
-            log.warning(f" [ERIS] World Boss falhou ao checar spawn: {e}")
+            log.warning(f" [ERIS] World Boss falhou ao checar spawn: {e}", exc_info=True)
         try:
             await self._checar_fechamento_inscricoes()
         except Exception as e:
-            log.warning(f" [ERIS] World Boss falhou ao checar fechamento de inscrições: {e}")
+            log.warning(f" [ERIS] World Boss falhou ao checar fechamento de inscrições: {e}", exc_info=True)
         try:
             await self._checar_turnos()
         except Exception as e:
-            log.warning(f" [ERIS] World Boss falhou ao checar turnos: {e}")
+            log.warning(f" [ERIS] World Boss falhou ao checar turnos: {e}", exc_info=True)
 
     async def _checar_spawn(self):
         agora = datetime.now(FUSO_BRASILIA)
@@ -805,7 +818,7 @@ class SchedulerWorldBoss:
             try:
                 await self._spawnar_guild(guild)
             except Exception as e:
-                log.warning(f" [ERIS] World Boss falhou ao aparecer em {guild.id}: {e}")
+                log.warning(f" [ERIS] World Boss falhou ao aparecer em {guild.id}: {e}", exc_info=True)
 
     async def _spawnar_guild(self, guild):
         if await asyncio.to_thread(db.worldboss_evento_ativo, guild.id):
@@ -822,7 +835,7 @@ class SchedulerWorldBoss:
                 content="🐉 **World Boss apareceu!** Abra `/pandora` -> 🐉 World Boss pra entrar.",
                 embed=embed_aparicao(evento),
             )
-        except discord.HTTPException:
+        except ERROS_DE_REDE:
             pass
 
     async def _checar_fechamento_inscricoes(self):
@@ -831,7 +844,7 @@ class SchedulerWorldBoss:
             try:
                 await self._fechar_evento(evento_id)
             except Exception as e:
-                log.warning(f" [ERIS] World Boss falhou ao fechar inscrições do evento {evento_id}: {e}")
+                log.warning(f" [ERIS] World Boss falhou ao fechar inscrições do evento {evento_id}: {e}", exc_info=True)
 
     async def _fechar_evento(self, evento_id):
         iniciou, motivo = await asyncio.to_thread(fechar_inscricoes, evento_id)
@@ -842,13 +855,13 @@ class SchedulerWorldBoss:
         if not iniciou:
             try:
                 await canal.send(f"🔒 Inscrições encerradas. {motivo}")
-            except discord.HTTPException:
+            except ERROS_DE_REDE:
                 pass
             return
         resultado_time = await asyncio.to_thread(formar_time, evento_id)
         try:
             await canal.send(content="🔒 **Inscrições encerradas!** O combate começou.", embed=embed_inicio_combate(evento, resultado_time))
-        except discord.HTTPException:
+        except ERROS_DE_REDE:
             pass
 
     async def _checar_turnos(self):
@@ -857,7 +870,7 @@ class SchedulerWorldBoss:
             try:
                 await self._executar_e_postar_turno(evento_id)
             except Exception as e:
-                log.warning(f" [ERIS] World Boss falhou ao executar turno do evento {evento_id}: {e}")
+                log.warning(f" [ERIS] World Boss falhou ao executar turno do evento {evento_id}: {e}", exc_info=True)
 
     async def _executar_e_postar_turno(self, evento_id):
         evento = await asyncio.to_thread(db.worldboss_evento_por_id, evento_id)
@@ -876,13 +889,13 @@ class SchedulerWorldBoss:
         if canal is not None:
             try:
                 await canal.send(embed=embed_turno(evento_atualizado, linhas, terminou, resultado))
-            except discord.HTTPException:
+            except ERROS_DE_REDE:
                 pass
         if terminou and resultado == "vitoria":
             try:
                 await self._processar_recompensas_e_anunciar(evento_atualizado, canal)
             except Exception as e:
-                log.warning(f" [ERIS] World Boss falhou ao processar recompensas do evento {evento_id}: {e}")
+                log.warning(f" [ERIS] World Boss falhou ao processar recompensas do evento {evento_id}: {e}", exc_info=True)
 
     async def _conceder_5_estrela(self, guild_id, membro):
         """Seção 2/3 do doc de recompensas - sorteia 1 5★ elegível (sem
@@ -999,13 +1012,13 @@ class SchedulerWorldBoss:
                     embeds_dm.append(consulta.embed_carta_personagem(personagem_5estrela))
                 try:
                     await membro.send(embeds=embeds_dm)
-                except discord.HTTPException:
+                except ERROS_DE_REDE:
                     pass
                 for conquista_id in novas_conquistas:
                     dados_conquista = conquistas.CATALOGO[conquista_id]
                     try:
                         await membro.send(f"🏆 **NOVA CONQUISTA**\n{dados_conquista['nome']}\n{dados_conquista['descricao']}")
-                    except discord.HTTPException:
+                    except ERROS_DE_REDE:
                         pass
 
         if canal is not None and linhas_publicas:
@@ -1014,5 +1027,5 @@ class SchedulerWorldBoss:
             )
             try:
                 await canal.send(embed=embed_publico)
-            except discord.HTTPException:
+            except ERROS_DE_REDE:
                 pass

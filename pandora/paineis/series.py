@@ -4,12 +4,11 @@
 Parte de `pandora.paineis` (dividido por tela em 2026-11-10); de fora do
 pacote, continuar usando `from pandora import paineis` e `paineis.<nome>`."""
 import asyncio
-import traceback
 import discord
 from pandora import db
 from pandora import conquistas, consulta, gacha, series_favoritas, torre
 from pandora.registro import log
-from pandora.ui_base import ModalPandora, ViewPandora
+from pandora.ui_base import ERROS_DE_REDE, ModalPandora, ViewPandora
 from pandora.paineis.comum import (
     _ViewConfirmarComprarTudo,
     _ViewEscolherRanking,
@@ -380,7 +379,9 @@ class _ModalDefinirSerieFavorita(ModalPandora):
         self._slot = slot
         self.serie = discord.ui.TextInput(
             label="Série (vazio limpa o slot)"[:45], required=False, max_length=100,
-            default=serie_atual or None,
+            # O catálogo tem nome de série com mais de 100 caracteres, e o
+            # Discord recusa o modal inteiro quando o texto passa do máximo.
+            default=(serie_atual or "")[:100] or None,
         )
         self.add_item(self.serie)
 
@@ -396,42 +397,38 @@ class _ModalDefinirSerieFavorita(ModalPandora):
         # update` (edita a MESMA mensagem do painel) - `edit_original_
         # response` no lugar de `response.edit_message` depois do defer.
         log.debug(f" [SERIES] Modal on_submit iniciado - slot={self._slot} user={interaction.user.id}")
-        try:
-            await interaction.response.defer()
-            log.debug(" [SERIES] defer() OK")
-            texto = str(self.serie).strip() or None
-            if texto is not None:
-                # 🔥 Resolução ANTES de gravar (2026-09-02, pedido do
-                # usuário: "a ideia era vc eu escrever parte do nome no
-                # campo q abre, e vc abrir um dropdown com filtro q tenha
-                # aquele campo, igual era p adicionar na pt") - exata
-                # primeiro (case-insensitive, cobre digitar certo com
-                # maiúscula/minúscula errada, aplica direto sem dropdown -
-                # não tem ambiguidade nenhuma pra escolher); se não achar,
-                # busca por SUBSTRING (`db.series_do_catalogo`) e SEMPRE
-                # mostra o dropdown pra escolher (mesmo com 1 candidata só
-                # - nunca aplica sozinho uma correspondência aproximada
-                # sem o jogador confirmar de propósito, diferente da 1ª
-                # versão desta correção).
-                canonico = await asyncio.to_thread(db.encontrar_serie_por_nome, texto)
-                if canonico is None:
-                    candidatas = await asyncio.to_thread(db.series_do_catalogo, texto, 25)
-                    log.debug(f" [SERIES] busca por substring '{texto}' -> {len(candidatas)} candidata(s)")
-                    if not candidatas:
-                        await interaction.followup.send(f'Nenhuma série parecida com "{texto}" no catálogo.', ephemeral=True)
-                        return
-                    view_escolher = _ViewEscolherSerieFavorita(self._view, self._slot, candidatas, interaction)
-                    await interaction.followup.send(
-                        f'{len(candidatas)} série(s) parecida(s) com "{texto}" - escolha a certa:',
-                        view=view_escolher, ephemeral=True,
-                    )
+        await interaction.response.defer()
+        log.debug(" [SERIES] defer() OK")
+        texto = str(self.serie).strip() or None
+        if texto is not None:
+            # 🔥 Resolução ANTES de gravar (2026-09-02, pedido do
+            # usuário: "a ideia era vc eu escrever parte do nome no
+            # campo q abre, e vc abrir um dropdown com filtro q tenha
+            # aquele campo, igual era p adicionar na pt") - exata
+            # primeiro (case-insensitive, cobre digitar certo com
+            # maiúscula/minúscula errada, aplica direto sem dropdown -
+            # não tem ambiguidade nenhuma pra escolher); se não achar,
+            # busca por SUBSTRING (`db.series_do_catalogo`) e SEMPRE
+            # mostra o dropdown pra escolher (mesmo com 1 candidata só
+            # - nunca aplica sozinho uma correspondência aproximada
+            # sem o jogador confirmar de propósito, diferente da 1ª
+            # versão desta correção).
+            canonico = await asyncio.to_thread(db.encontrar_serie_por_nome, texto)
+            if canonico is None:
+                candidatas = await asyncio.to_thread(db.series_do_catalogo, texto, 25)
+                log.debug(f" [SERIES] busca por substring '{texto}' -> {len(candidatas)} candidata(s)")
+                if not candidatas:
+                    await interaction.followup.send(f'Nenhuma série parecida com "{texto}" no catálogo.', ephemeral=True)
                     return
-                texto = canonico
-            await _definir_serie_e_atualizar(self._view, self._slot, texto, interaction, interaction)
-            log.debug(" [SERIES] Modal on_submit concluído.")
-        except Exception:
-            log.warning(" [SERIES] !!! EXCEÇÃO dentro de on_submit !!!")
-            traceback.print_exc()
+                view_escolher = _ViewEscolherSerieFavorita(self._view, self._slot, candidatas, interaction)
+                await interaction.followup.send(
+                    f'{len(candidatas)} série(s) parecida(s) com "{texto}" - escolha a certa:',
+                    view=view_escolher, ephemeral=True,
+                )
+                return
+            texto = canonico
+        await _definir_serie_e_atualizar(self._view, self._slot, texto, interaction, interaction)
+        log.debug(" [SERIES] Modal on_submit concluído.")
 
 
 class _ViewSeriesFavoritas(ViewPandora):
@@ -538,42 +535,12 @@ class _ViewSeriesFavoritas(ViewPandora):
         slot = int(interaction.data["values"][0])
         item = next(i for i in self._slots if i["slot"] == slot)
         log.debug(f" [SERIES] selecionou o slot {slot} - user={interaction.user.id} self.user_id={self.user_id}")
-        try:
-            if str(interaction.user.id) != self.user_id:
-                log.debug(" [SERIES] bloqueado - painel não é do autor.")
-                await interaction.response.send_message("Esse painel não é seu.", ephemeral=True)
-                return
-            await interaction.response.send_modal(_ModalDefinirSerieFavorita(self, item["slot"], item["serie"]))
-            log.debug(" [SERIES] send_modal OK")
-        except Exception:
-            log.warning(" [SERIES] !!! EXCEÇÃO dentro do clique de slot !!!")
-            traceback.print_exc()
-
-    async def _comprar_slot(self, interaction: discord.Interaction):
-        log.debug(f" [SERIES] Comprar Slot clicado - user={interaction.user.id} self.user_id={self.user_id}")
-        try:
-            if str(interaction.user.id) != self.user_id:
-                log.debug(" [SERIES] bloqueado - painel não é do autor.")
-                await interaction.response.send_message("Esse painel não é seu.", ephemeral=True)
-                return
-            # 🔥 `defer()` ANTES do `to_thread` (2026-09-02) - `_atualizar`
-            # chama `series_favoritas.listar`, documentado como CARO (varre
-            # a coleção inteira filtrada por série).
-            await interaction.response.defer()
-            log.debug(" [SERIES] defer() OK")
-            ok, mensagem = await asyncio.to_thread(db.comprar_slot_serie_favorita, self.guild_id, interaction.user.id)
-            log.debug(f" [SERIES] comprar_slot_serie_favorita -> ok={ok} mensagem={mensagem}")
-            if not ok:
-                await interaction.followup.send(mensagem, ephemeral=True)
-                return
-            await self._atualizar()
-            log.debug(" [SERIES] _atualizar concluído, editando resposta original...")
-            await interaction.edit_original_response(content=self.formatar(), view=self)
-            await interaction.followup.send(mensagem, ephemeral=True)
-            log.debug(" [SERIES] Comprar Slot concluído.")
-        except Exception:
-            log.warning(" [SERIES] !!! EXCEÇÃO dentro de Comprar Slot !!!")
-            traceback.print_exc()
+        if str(interaction.user.id) != self.user_id:
+            log.debug(" [SERIES] bloqueado - painel não é do autor.")
+            await interaction.response.send_message("Esse painel não é seu.", ephemeral=True)
+            return
+        await interaction.response.send_modal(_ModalDefinirSerieFavorita(self, item["slot"], item["serie"]))
+        log.debug(" [SERIES] send_modal OK")
 
     def formatar(self):
         linhas = ["❤️ **Séries Favoritas** - clique num slot pra escolher/trocar/limpar."]
@@ -853,7 +820,7 @@ class _ViewNavegarSerie(ViewPandora):
         await self._atualizar_bloco()
         try:
             await self.mensagem.edit(embed=self.montar_embed(), view=self)
-        except discord.HTTPException:
+        except ERROS_DE_REDE:
             pass
 
     def _colecao_possuida_da_serie(self, user_id):

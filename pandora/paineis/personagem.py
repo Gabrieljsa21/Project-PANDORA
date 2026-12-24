@@ -279,6 +279,7 @@ class _ViewNivel(ViewPandora):
         self._botao_bloco_seguinte.disabled = self._bloco_offset + 25 >= self._total
         nivel_atual = db.nivel_personagem(self.guild_id, self.autor_id, self.personagem["id"])
         custo = db.custo_proximo_nivel(self.personagem["raridade"], nivel_atual)
+        desconto = db.desconto_da_conta(self.guild_id, self.autor_id)
         embed = consulta.embed_carta_personagem(self.personagem)
         # 🔥 Indicador de posição "X/Y" (2026-09-02, pedido do usuário,
         # comparando com o "43/48" do Mudae).
@@ -303,7 +304,7 @@ class _ViewNivel(ViewPandora):
             embed.add_field(name="Nível", value=f"{nivel_atual} (máximo)", inline=True)
             self.upar.disabled = True
         else:
-            embed.add_field(name="Nível", value=f"{nivel_atual} (próximo: {_fmt_numero(custo)} WiShards)", inline=True)
+            embed.add_field(name="Nível", value=f"{nivel_atual} (próximo: {_fmt_numero(db.aplicar_desconto(custo, desconto))} WiShards)", inline=True)
             self.upar.disabled = False
         # 🔥 Upar Afinidade com Soulstone (2026-08-30) - custo = nível-alvo
         # (pedido literal do usuário). NUNCA compra Soulmate - isso
@@ -314,7 +315,7 @@ class _ViewNivel(ViewPandora):
             embed.add_field(name="Afinidade", value=f"{afinidade_atual} (máxima)", inline=True)
             self.upar_afinidade.disabled = True
         else:
-            embed.add_field(name="Afinidade", value=f"{afinidade_atual} (próximo: {_fmt_numero(custo_afinidade)} Soulstone)", inline=True)
+            embed.add_field(name="Afinidade", value=f"{afinidade_atual} (próximo: {_fmt_numero(db.aplicar_desconto(custo_afinidade, desconto))} Soulstone)", inline=True)
             self.upar_afinidade.disabled = False
         favorita = db.esta_na_wishlist(self.guild_id, self.autor_id, self.personagem["id"])
         self.favoritar.label = "Desfavoritar" if favorita else "Favoritar"
@@ -419,7 +420,7 @@ class _ViewNivel(ViewPandora):
             return
         await self._divorciar_de_verdade(interaction)
 
-    @discord.ui.button(label="Atualizar", emoji="🔄", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Atualizar", emoji="🔄", style=discord.ButtonStyle.secondary, row=3)
     async def atualizar(self, interaction: discord.Interaction, botao: discord.ui.Button):
         """2026-09-01, pedido do usuário: "botão de atualizar nos
         Personagens, Torre" - reconstrói o card com dado FRESCO do banco

@@ -12,7 +12,7 @@ from discord.ext import tasks
 from pandora import db
 from pandora import batalha, gacha, torre, worldboss
 from pandora.registro import log
-from pandora.ui_base import ViewPandora
+from pandora.ui_base import ERROS_DE_REDE, ViewPandora
 from pandora.paineis.comum import (
     _COR_HUB,
     _ModalBuscarPersonagem,
@@ -73,7 +73,7 @@ async def _resolver_e_revelar(interaction: discord.Interaction, desafio):
         embed.add_field(name="Placar", value=f"{nome_desafiante} {placar_a} x {placar_b} {nome_defensor}", inline=False)
         try:
             await interaction.edit_original_response(embed=embed)
-        except discord.HTTPException as erro_http:
+        except ERROS_DE_REDE as erro_http:
             # 🔥 Log em vez de engolir em silêncio (2026-09-02, pedido do
             # usuário: "Coloca log se ta tendo dificuldade de encontrar os
             # problemas") - antes um HTTPException aqui (token expirado,
@@ -88,7 +88,7 @@ async def _resolver_e_revelar(interaction: discord.Interaction, desafio):
     embed = _embed_resultado_final(desafio, personagem, nome_desafiante, nome_defensor, placar_a, placar_b, vencedor)
     try:
         await interaction.edit_original_response(embed=embed)
-    except discord.HTTPException:
+    except ERROS_DE_REDE:
         pass
 
 
@@ -110,7 +110,7 @@ async def _anunciar_desafio(canal, guild_id, desafio_id, alvo_mention):
     )
     try:
         await canal.send(texto)
-    except discord.HTTPException:
+    except ERROS_DE_REDE:
         pass
 
 
@@ -184,7 +184,7 @@ class SchedulerBatalha:
         embed.description = "🤖 **Auto-Defesa por timeout** (10min sem resposta) - " + embed.description
         try:
             await canal.send(embed=embed)
-        except discord.HTTPException as erro_http:
+        except ERROS_DE_REDE as erro_http:
             log.warning(f" [BATALHA] SchedulerBatalha falhou ao anunciar o desafio #{desafio['id']}: {erro_http}")
 
 
@@ -600,16 +600,17 @@ class ViewWorldBossHub(ViewPandora):
 
     def _alternar(self, categoria):
         async def callback(interaction: discord.Interaction):
+            await interaction.response.defer()  # escolher a melhor personagem percorre a coleção inteira
             evento = self._evento()
             if evento is None or evento["status"] != "inscricoes":
                 self._montar()
-                await interaction.response.edit_message(embed=self.formatar(), view=self)
+                await interaction.edit_original_response(embed=self.formatar(), view=self)
                 return
             ok, mensagem, _personagem, _cp = await asyncio.to_thread(
                 worldboss.alternar_categoria, evento["id"], self.guild_id, interaction.user.id, categoria,
             )
             self._montar()
-            await interaction.response.edit_message(embed=self.formatar(), view=self)
+            await interaction.edit_original_response(embed=self.formatar(), view=self)
             await interaction.followup.send(mensagem, ephemeral=True)
         return callback
 

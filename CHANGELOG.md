@@ -7,6 +7,25 @@ Histórico de alto nível do que muda no PANDORA, por versão. Ver
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-24
+
+### Corrigido (2026-12-24, telas e eventos que falhavam calados)
+
+- **O World Boss volta a aparecer nos horários marcados.** Desde a mudança de 14/09, a conta do CP recomendado simulava combates sem servidor e quebrava com `KeyError: 'guild_id'`; o último evento registrado é de 08/09 e o log do ERIS tem 113 falhas de 24/11 a 23/12. O teste antigo trocava essa conta por um número fixo e escondia o defeito.
+- **Entrar no World Boss responde a tempo em coleção grande.** Escolher a melhor personagem consultava o banco uma vez por personagem: numa cópia do banco, 97 s para 27 mil, contra 1,3 s agora. O Discord desiste em 3 s.
+- **"🏆 Conquistas"** abre em menos de um segundo; antes contava cada série em separado (37 s na mesma cópia).
+- **O Chamado não se perde** se o World Boss falhar ao nascer: a escolha do jogador fica guardada para o próximo horário.
+- **O card "🔍 Personagem" abre de novo.** O sexto botão ("Detalhes CP") empurrava "Atualizar" para a linha do menu, e o Discord não aceita os dois juntos. "🔄 Atualizar" passou para a última linha.
+- **Clique repetido em "Sim, confirmar" não cobra duas vezes** em nenhuma confirmação (itens, Construção, Comprar Tudo, desafio de PvP). Construção e itens também recusam, sem cobrar, quando o nível ou o preço mudou depois que a tela foi aberta.
+- **O preço de "próximo" Nível e Afinidade no card e na Wishlist** já vem com o desconto de Progressão, igual ao cobrado.
+- **O resumo do Comprar Tudo** mostra o valor debitado; antes somava os preços sem desconto.
+- **Queda de rede no meio dos rolls** não descarta mais os lotes já enviados, então a auto-coleta ainda gasta os claims do ciclo. O mesmo vale para o anúncio do World Boss e para a animação da Batalha, que parava antes de entregar a aposta.
+- **Trocar uma Série Favorita com nome acima de 100 caracteres** abre a janela em vez de falhar. Erro nessas telas agora avisa o jogador e sai no log com o traceback.
+
+### Adicionado (2026-12-24, testes)
+
+- Testes que clicam nas telas com uma interação simulada: preço mostrado igual ao cobrado, teto da Construção de 50 para 100, limite de 25 opções, navegação e busca acima de 25, escolha de série ambígua e auto-coleta sem gastar a cota de quem já rolou.
+
 ## [0.5.1] - 2026-12-08
 
 ### Corrigido (2026-12-08, arquivos do banco)

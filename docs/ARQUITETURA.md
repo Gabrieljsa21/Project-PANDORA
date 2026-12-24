@@ -2616,6 +2616,46 @@ gravado.
 **Log.** O PANDORA não copia o componente `log` da GAIA: é biblioteca, e
 quem configura log é o ponto de entrada (ERIS).
 
+## World Boss que não nascia, confirmação de um clique e testes de tela (2026-12-24, 0.5.2)
+
+**World Boss.** `executar_turno(evento, config=None)` recebe a configuração
+do servidor; sem ela, lê do banco pelo `guild_id` do evento. A simulação de
+`cp_recomendado(boss_tipo, dificuldade, config)` usa um evento sintético,
+sem servidor, e roda milhares de turnos: ela recebe a configuração lida uma
+vez em `iniciar_evento` e não abre o banco
+(`testar_simulacao_nao_abre_nem_altera_o_banco`). O defeito nasceu quando o
+limite de turnos virou configuração por servidor; o teste do evento trocava
+`cp_recomendado` por uma constante, por isso agora cada chefe tem um teste
+com a simulação de verdade. Se a criação falhar depois de consumir o
+Chamado, `iniciar_evento` devolve a escolha ao banco.
+
+**Coleção grande.** `worldboss.escolher_melhor_personagem` usa a categoria
+que `torre.power_personagem` já devolve do cache por classe, e
+`db.metricas_colecionador` lê o total de todas as séries numa consulta.
+Laço sobre a coleção nunca chama `torre.categoria_personagem` nem abre o
+banco a cada volta. Os botões de categoria e o "Atualizar" de Conquistas
+adiam a resposta (`defer`) antes do trabalho.
+
+**Confirmação.** `_ViewConfirmar` e `_ViewConfirmarComprarTudo` valem por um
+clique: os botões seguem na tela enquanto a ação roda. A trava é da tela;
+duas telas abertas ao mesmo tempo são cobertas por quem cobra:
+`itens.upar_construcao` e `usar_upgrade_construcao` recebem `nivel_partida`,
+e `comprar_item` recebe `custo_exibido`. As funções `*_ate` já usam nível
+absoluto e não precisam disso.
+
+**Rede.** `gacha`, `worldboss`, `paineis/batalha` e o navegador de Série
+capturam `ui_base.ERROS_DE_REDE` nos envios, no lugar de só
+`discord.HTTPException`.
+
+**Linhas das Views.** Um botão de decorador sem `row` ocupa a primeira linha
+com espaço. Com mais de cinco deles, o sexto cai na linha 1, que é a do
+select, e a View nem é criada. View com select em linha fixa pede `row`
+explícito a partir do sexto botão.
+
+**Testes de tela.** `testes/discord_falso.py` simula a interação e confere em
+cada envio os limites que a API recusa (2.000 caracteres, 25 opções, 100 por
+rótulo, 45 no rótulo do modal). Teste novo de tela parte dele.
+
 ## Pendências
 
 - UI (`paineis.py`/`consulta.py`/`economia.py`) continua misturada com
